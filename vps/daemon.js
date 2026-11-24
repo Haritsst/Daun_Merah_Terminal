@@ -590,6 +590,12 @@ function normalizeDerivCandle(ohlcv) {
   return { t, o: +o.toFixed(6), h: +h.toFixed(6), l: +l.toFixed(6), c: +c.toFixed(6), v: 0 };
 }
 
+function derivCandleFromMessage(data) {
+  if (data.msg_type === 'ohlc') return data.ohlc;
+  if (data.msg_type === 'ohlcv') return data.ohlcv;
+  return null;
+}
+
 // Merge candle yang BARU SAJA close ke array Redis existing — dipakai juga di
 // test (pure function, tidak menyentuh Redis).
 function mergeClosedCandle(existingArr, candle, maxLen = 420) {
@@ -772,8 +778,9 @@ function connectDerivStream() {
       console.warn('daemon: Deriv API error:', data.error.code, data.error.message);
       return;
     }
-    if (data.msg_type === 'ohlcv' && data.ohlcv) {
-      handleOhlcvUpdate(data.ohlcv).catch(e => console.warn('daemon: handleOhlcvUpdate gagal:', e.message));
+    const candle = derivCandleFromMessage(data);
+    if (candle) {
+      handleOhlcvUpdate(candle).catch(e => console.warn('daemon: handleOhlcvUpdate gagal:', e.message));
     }
     // PLAN AJ: tick harga untuk pair yang hanya dipantau saat ada alert aktif.
     if (data.msg_type === 'tick' && data.tick) {
@@ -2518,7 +2525,12 @@ function startHttpServer() {
       redis_guard: redisGuard.state(),
       last_supervisor_heal_at: lastSupervisorHealAt,
       // PLAN AJ observability — jumlah alert aktif & langganan tick yang hidup.
-      price_alerts: { active: priceAlerts.length, tick_subs: alertTickSubs.size, delivered: priceAlertsDelivered },
+      price_alerts: {
+        active: priceAlerts.length,
+        tick_subs: alertTickSubs.size,
+        delivered: priceAlertsDelivered,
+        pending_delivery: [...pendingPriceAlerts.values()].filter(delivery => !delivery.sent).length,
+      },
       // U-3 observability — Lapis 2 (auto-cancel) SENGAJA tidak ada di sini,
       // di-descope (lihat komentar besar U-3 di atas).
       auto_entry: { pairs: AUTO_ENTRY_PAIRS, hours_utc: AUTO_ENTRY_HOURS_UTC, hours_utc_audnzd: AUTO_ENTRY_HOURS_UTC_AUDNZD, consistency_hour_utc: AUTO_CONSISTENCY_HOUR_UTC, friday_tighten_hour_utc: FRIDAY_TIGHTEN_HOUR_UTC },

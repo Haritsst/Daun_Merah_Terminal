@@ -28,6 +28,8 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 **Verifikasi lokal.** `npm test` 1.712/1.712 lulus. Tes regresi mencakup pemicu dari candle live, lebih dari satu alert untuk pair yang sama, serta pengiriman ulang setelah penolakan Telegram.
 
+**Temuan deploy pertama.** Mode Fokus lulus uji Chrome produksi pada lebar 1.440 dan 390 piksel. Uji ulang EUR/USD masih tertahan. Berlangganan langsung ke WebSocket Deriv dengan parameter Railway menunjukkan candle berjenis `ohlc` dengan objek `ohlc`, sedangkan listener hanya menerima `ohlcv`. Listener diperbaiki untuk kedua bentuk, dan tes regresi memakai bentuk `ohlc` yang benar-benar dikirim Deriv.
+
 **Ekspektasi jeda.** Daftar alert baru dibaca Railway tiap 10 detik. Setelah termuat, harga Deriv diproses saat pembaruan tiba dan pesan masih bergantung pada respons Telegram. Jalur cadangan Yahoo menggunakan polling 60 detik saat harga dari stream tidak tersedia. Alert tetap berada di server saat aplikasi ditutup.
 
 ## Changelog Session 509 (2026-11-20) — Plan AJ: alert harga, mode fokus, dan pangkas M15 di tab Teknikal

@@ -43,13 +43,16 @@ test('candle live memicu semua alert yang cocok dan Telegram harus menerima sebe
   };
   runInNewContext(readFileSync(path, 'utf8'), context, { filename: path });
   await runInNewContext('fetchPriceAlerts(true)', context);
-  const candle = price => ({ symbol: 'frxEURUSD', open_time: 1795489200, open: price, high: price, low: price, close: price });
-  context.candle = candle(1.0849);
-  await runInNewContext('handleOhlcvUpdate(candle)', context);
+  const message = price => ({
+    msg_type: 'ohlc',
+    ohlc: { symbol: 'frxEURUSD', open_time: 1795489200, open: price, high: price, low: price, close: price },
+  });
+  context.message = message('1.0849');
+  await runInNewContext('handleOhlcvUpdate(derivCandleFromMessage(message))', context);
   assert.equal(telegramCalls, 1, 'sentuh boleh terpicu pada sampel pertama');
   assert.deepEqual(removed, [], 'Telegram menolak pesan, alert harus tetap ada');
-  context.candle = candle(1.0851);
-  await runInNewContext('handleOhlcvUpdate(candle)', context);
+  context.message = message('1.0851');
+  await runInNewContext('handleOhlcvUpdate(derivCandleFromMessage(message))', context);
   await new Promise(setImmediate);
   assert.deepEqual(removed.sort(), ['cross-1', 'cross-2']);
   now += 61000;
