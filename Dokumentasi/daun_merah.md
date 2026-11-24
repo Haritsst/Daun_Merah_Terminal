@@ -30,6 +30,10 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 **Temuan deploy pertama.** Mode Fokus lulus uji Chrome produksi pada lebar 1.440 dan 390 piksel. Uji ulang EUR/USD masih tertahan. Berlangganan langsung ke WebSocket Deriv dengan parameter Railway menunjukkan candle berjenis `ohlc` dengan objek `ohlc`, sedangkan listener hanya menerima `ohlcv`. Listener diperbaiki untuk kedua bentuk, dan tes regresi memakai bentuk `ohlc` yang benar-benar dikirim Deriv.
 
+**Uji produksi akhir (`3cb3a6f`).** Pukul 10.03 WIB, alert Sentuh EUR/USD di 1,09110 dipasang saat candle live mengutip level tersebut. Pada pengamatan detik ke-5,959, Railway sudah mendeteksi kondisi dan memiliki satu pengiriman tertunda. Pada detik ke-8,398, Telegram sudah mengonfirmasi satu pesan dan alert sudah terhapus otomatis. Daftar EUR/USD kembali kosong tanpa DELETE. Waktu diukur dari awal permintaan pemasangan hingga pengamatan status, termasuk pembacaan daftar baru dan konfirmasi Telegram.
+
+**Cakupan.** Dari 32 instrumen Teknikal, alert tersedia untuk 28 pair FX dan XAU/USD. Dari 29 instrumen tersebut, 14 memakai aliran candle, 10 memakai tick Deriv yang dilanggan sesuai kebutuhan, dan 5 dihitung dari dua harga terhadap USD (`CADCHF`, `CADJPY`, `CHFJPY`, `NZDCAD`, `NZDCHF`). BTC/USD, US 2Y, dan US 10Y masih bisa memakai Mode Fokus dan chart. Uji pengiriman Telegram produksi ini memakai EUR/USD.
+
 **Ekspektasi jeda.** Daftar alert baru dibaca Railway tiap 10 detik. Setelah termuat, harga Deriv diproses saat pembaruan tiba dan pesan masih bergantung pada respons Telegram. Jalur cadangan Yahoo menggunakan polling 60 detik saat harga dari stream tidak tersedia. Alert tetap berada di server saat aplikasi ditutup.
 
 ## Changelog Session 509 (2026-11-20) — Plan AJ: alert harga, mode fokus, dan pangkas M15 di tab Teknikal
