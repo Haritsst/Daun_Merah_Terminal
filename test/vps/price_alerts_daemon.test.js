@@ -2,11 +2,60 @@
 // notifikasi Telegram alert harga, diuji sebagai fungsi murni tanpa network.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { createRequire } = require('node:module');
+const { runInNewContext } = require('node:vm');
 
 const daemon = require('../../vps/daemon.js');
 
 const baseAlert = (over = {}) => ({
   id: 'pa_1', pair: 'EURUSD', target_price: 1.08500, direction: 'touch', note: '', ...over,
+});
+
+test('candle live memicu semua alert yang cocok dan Telegram harus menerima sebelum alert dihapus', async () => {
+  const path = require.resolve('../../vps/daemon.js');
+  const alerts = [
+    baseAlert({ id: 'touch' }),
+    baseAlert({ id: 'cross-1', direction: 'cross_up' }),
+    baseAlert({ id: 'cross-2', direction: 'cross_up', target_price: 1.08505 }),
+  ];
+  const removed = [];
+  let telegramCalls = 0;
+  let now = Date.UTC(2026, 10, 24, 3);
+  const context = {
+    require: createRequire(path), module: { exports: {} }, console: { log() {}, warn() {} },
+    process: { env: { TELEGRAM_BOT_TOKEN: 'test', TELEGRAM_CHAT_ID: 'test', UPSTASH_REDIS_REST_URL_2: 'https://redis.test' } },
+    Date: class extends Date {
+      constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return now; }
+    },
+    AbortSignal,
+    fetch: async (url, { body }) => {
+      if (url.startsWith('https://api.telegram.org/')) {
+        telegramCalls++;
+        return { ok: telegramCalls !== 1, status: telegramCalls === 1 ? 500 : 200, json: async () => ({ ok: true }) };
+      }
+      const command = JSON.parse(body);
+      if (command[0] === 'EVAL') removed.push(command[5]);
+      const result = command[0] === 'GET' ? JSON.stringify(alerts.filter(alert => !removed.includes(alert.id))) : 1;
+      return { ok: true, json: async () => ({ result }) };
+    },
+  };
+  runInNewContext(readFileSync(path, 'utf8'), context, { filename: path });
+  await runInNewContext('fetchPriceAlerts(true)', context);
+  const candle = price => ({ symbol: 'frxEURUSD', open_time: 1795489200, open: price, high: price, low: price, close: price });
+  context.candle = candle(1.0849);
+  await runInNewContext('handleOhlcvUpdate(candle)', context);
+  assert.equal(telegramCalls, 1, 'sentuh boleh terpicu pada sampel pertama');
+  assert.deepEqual(removed, [], 'Telegram menolak pesan, alert harus tetap ada');
+  context.candle = candle(1.0851);
+  await runInNewContext('handleOhlcvUpdate(candle)', context);
+  await new Promise(setImmediate);
+  assert.deepEqual(removed.sort(), ['cross-1', 'cross-2']);
+  now += 61000;
+  await runInNewContext("deliverPriceAlert(pendingPriceAlerts.get('touch'))", context);
+  assert.deepEqual(removed.sort(), ['cross-1', 'cross-2', 'touch']);
+  assert.equal(telegramCalls, 4);
 });
 
 // ── evaluatePriceAlert ───────────────────────────────────────────────────────

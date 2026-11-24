@@ -5013,7 +5013,7 @@ window.addEventListener('DOMContentLoaded', () => _updateNewsLangBtn());
 
 // Stempel versi terlihat — naikkan tiap kali ada perubahan fungsional, supaya
 // gampang konfirmasi user sedang pakai build mana (lihat daun_merah.md insiden versi-lama PWA).
-const APP_VERSION = '2026.11.20.2';
+const APP_VERSION = '2026.11.24.1';
 const FETCH_URL = '/api/feeds?type=rss';
 
 // Session 158: tabel keyword & logika kategori pindah SELURUHNYA ke /newscat.js
@@ -18060,6 +18060,7 @@ function loadTVScript(cb) {
 }
 
 function createTVChart() {
+  if (tekFocus) return;
   const container = document.getElementById('tekChartContainer');
   if (!container) return;
   const theme = document.body.classList.contains('light-theme') ? 'light' : 'dark';
@@ -18197,13 +18198,12 @@ function selectTekPair(p) {
   if (corrData) renderCorrelations(); // tabel korelasi kontekstual ikut pair aktif
   fetchTekRange();
   renderTekPosisiBias();
-  // PLAN AJ: pair baru = konteks baru. Peringatan XAU dan daftar alert ikut pair,
-  // dan mode fokus ditutup kalau dipasang untuk pair yang berbeda.
+  // Peringatan XAU dan daftar alert mengikuti pair. Mode fokus tetap aktif.
   updateTekXauWarning();
   updateTekAlertAvailability();
-  if (tekFocus && tekFocus.pair !== p) { tekFocus = null; _saveTekFocus(); }
-  if (tekAlertSupported(p)) fetchTekAlerts(true);
-  else { tekAlerts = []; renderTekAlerts(); }
+  tekAlerts = [];
+  renderTekAlerts();
+  if (tekAlertSupported(p)) fetchTekAlerts();
   renderTekFocusMode();
 }
 
@@ -18362,10 +18362,9 @@ function syncTekPairTimeframe() {
 // lewat Telegram. Karena itu alert disimpan di server (Redis) lalu dieksekusi
 // daemon Railway, bukan timer di browser yang mati saat tab ditutup.
 const TEK_ALERT_CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF'];
-const TEK_FOCUS_KEY = 'tek_focus_mode';
 let tekAlerts = [];
-let tekAlertsInFlight = null;
-let tekFocus = null; // { pair, target, direction } — null = chart tampil normal
+let tekAlertsRequest = 0;
+let tekFocus = true;
 
 function tekAlertSupported(pair) {
   if (pair === 'XAUUSD') return true;
@@ -18406,35 +18405,10 @@ function updateTekXauWarning() {
   el.style.display = tekPair === 'XAUUSD' ? '' : 'none';
 }
 
-function _loadTekFocus() {
-  try {
-    const raw = sessionStorage.getItem(TEK_FOCUS_KEY);
-    tekFocus = raw ? JSON.parse(raw) : null;
-  } catch(e) { tekFocus = null; }
-  if (!tekFocus || typeof tekFocus !== 'object' || !tekFocus.pair) tekFocus = null;
-}
-
-function _saveTekFocus() {
-  try {
-    if (tekFocus) sessionStorage.setItem(TEK_FOCUS_KEY, JSON.stringify(tekFocus));
-    else sessionStorage.removeItem(TEK_FOCUS_KEY);
-  } catch(e) { /* mode privat / storage penuh — mode fokus tetap jalan di sesi ini */ }
-}
-
 function toggleTekFocusMode(force) {
-  const next = typeof force === 'boolean' ? force : !tekFocus;
-  if (next) {
-    const target = tekAlerts.length ? tekAlerts[0] : null;
-    tekFocus = {
-      pair: tekPair,
-      target: target ? target.target_price : null,
-      direction: target ? (target.direction || 'touch') : null,
-    };
-  } else {
-    tekFocus = null;
-  }
-  _saveTekFocus();
+  tekFocus = typeof force === 'boolean' ? force : !tekFocus;
   renderTekFocusMode();
+  if (!tekFocus) createTVChart();
 }
 
 // Chart TradingView hanya disembunyikan (display:none), TIDAK dibuang dari DOM:
@@ -18445,26 +18419,24 @@ function renderTekFocusMode() {
   const wrap = document.getElementById('tekChartWrap');
   const btn = document.getElementById('tekFocusToggleBtn');
   if (!card || !wrap) return;
-  const active = !!(tekFocus && tekFocus.pair === tekPair);
-  card.style.display = active ? 'flex' : 'none';
-  wrap.style.display = active ? 'none' : '';
-  if (btn) btn.textContent = active ? 'Kembali ke Chart' : 'Mode Fokus';
-  if (!active) return;
+  card.style.display = tekFocus ? 'flex' : 'none';
+  wrap.style.display = tekFocus ? 'none' : '';
+  if (btn) btn.textContent = tekFocus ? 'Kembali ke Chart' : 'Mode Fokus';
+  if (!tekFocus) return;
   const body = document.getElementById('tekFocusBody');
   if (!body) return;
   const label = tekPairLabel(tekPair);
   // Alert yang sudah bunyi/dibatalkan dihapus di server, jadi teks kartu TIDAK boleh
   // terus mengklaim "alert aktif" — trader harus tahu kalau sudah tidak ada yang
   // memantau dan dia sedang menunggu tanpa jaring pengaman.
-  const hasAlert = tekAlerts.some(a => a.pair === tekPair);
-  if (!hasAlert) {
-    body.textContent = `Mode fokus aktif, tetapi tidak ada alert yang terpasang di ${label}. Pasang alert baru supaya level tetap dipantau, atau buka kembali chart.`;
+  if (!tekAlertSupported(tekPair)) {
+    body.textContent = `Alert harga belum tersedia untuk ${label}. Buka chart untuk melihat pergerakan harga.`;
     return;
   }
-  const target = tekFocus.target != null
-    ? ` pada level ${Number(tekFocus.target).toFixed(tekAlertDecimals(tekPair))}`
-    : '';
-  body.textContent = `Alert aktif${target ? ` di ${label}${target}` : ` di ${label}`} (${tekAlertDirLabel(tekFocus.direction)}). Chart disembunyikan agar Anda terlepas dari dorongan stimulus visual. Sistem akan mengirim notifikasi Telegram begitu level tersentuh — Anda tidak perlu menatap candle.`;
+  const count = tekAlerts.filter(alert => alert.pair === tekPair).length;
+  body.textContent = count
+    ? `${count} alert aktif untuk ${label}. Notifikasi dikirim ke Telegram saat kondisi alert terpenuhi.`
+    : `Belum ada alert aktif untuk ${label}. Pasang alert untuk memantau level harga.`;
 }
 
 function renderTekAlerts() {
@@ -18486,26 +18458,20 @@ function renderTekAlerts() {
   }).join('');
 }
 
-async function fetchTekAlerts(force) {
-  if (tekAlertsInFlight && !force) return tekAlertsInFlight;
+async function fetchTekAlerts() {
   const pair = tekPair;
-  const p = (async () => {
-    try {
-      const r = await fetch(`/api/admin?action=price_alerts&pair=${encodeURIComponent(pair)}`, { signal: AbortSignal.timeout(12000) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const data = await r.json();
-      if (pair !== tekPair) return tekAlerts; // pair sudah berganti saat menunggu
-      tekAlerts = Array.isArray(data.alerts) ? data.alerts : [];
-    } catch(e) {
-      console.warn('fetchTekAlerts gagal:', e.message);
-    }
-    tekAlertsInFlight = null;
+  const request = ++tekAlertsRequest;
+  try {
+    const r = await fetch(`/api/admin?action=price_alerts&pair=${encodeURIComponent(pair)}`, { signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    if (pair !== tekPair || request !== tekAlertsRequest) return;
+    tekAlerts = Array.isArray(data.alerts) ? data.alerts : [];
     renderTekAlerts();
     renderTekFocusMode();
-    return tekAlerts;
-  })();
-  tekAlertsInFlight = p;
-  return p;
+  } catch(e) {
+    console.warn('fetchTekAlerts gagal:', e.message);
+  }
 }
 
 async function submitTekAlert(withFocus) {
@@ -18538,7 +18504,7 @@ async function submitTekAlert(withFocus) {
     if (priceEl) priceEl.value = '';
     if (noteEl) noteEl.value = '';
     setTekAlertMsg('Alert terpasang. Notifikasi dikirim ke Telegram saat level tersentuh.', false);
-    await fetchTekAlerts(true);
+    await fetchTekAlerts();
     if (withFocus) toggleTekFocusMode(true);
   } catch(e) {
     setTekAlertMsg('Gagal memasang alert: ' + e.message, true);
@@ -18556,7 +18522,7 @@ async function deleteTekAlert(id) {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
     setTekAlertMsg('Alert dibatalkan.', false);
-    await fetchTekAlerts(true);
+    await fetchTekAlerts();
   } catch(e) {
     setTekAlertMsg('Gagal membatalkan alert: ' + e.message, true);
   }
@@ -18891,6 +18857,7 @@ function renderTekEventStrip() {
 }
 
 function initTeknikal() {
+  toggleTekFocusMode(true);
   if (!tekInited) { loadTekNotes(); tekInited = true; }
   const label = document.getElementById('tekPairTriggerLabel');
   if (label) label.textContent = tekPairLabel(tekPair);
@@ -18901,7 +18868,6 @@ function initTeknikal() {
   if (note) note.value = tekNotes[tekPair] || '';
   renderTekNews();
   renderTekEventStrip();
-  createTVChart();
   fetchPrimeExecution();
   fetchTekOptions();
   fetchAFTek();
@@ -18913,8 +18879,7 @@ function initTeknikal() {
   fetchTekRange();
   renderTekPosisiBias(); // render dulu pakai cache yang ada, lalu refresh kalau data COT/retail/CB stale
   ckFetchDataIfNeeded().then(renderTekPosisiBias);
-  // PLAN AJ: peringatan XAU, bar alert, dan mode fokus ikut dipulihkan saat tab dibuka.
-  _loadTekFocus();
+  // Muat status alert ketika tab dibuka.
   updateTekXauWarning();
   updateTekAlertAvailability();
   if (tekAlertSupported(tekPair)) fetchTekAlerts();

@@ -11,12 +11,24 @@ FORMAT   : ## Changelog Session NNN (YYYY-MM-DD) — Judul   (sesi terbaru SELAL
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Last updated:** 2026-11-20 (Session 509 — Plan AJ: alert harga + mode fokus tab Teknikal)
+> **Last updated:** 2026-11-24 (Session 510 — Verifikasi alert harga dan Mode Fokus sebagai tampilan awal)
 > **Branch:** main — semua perubahan deployed ke production
 > **Working directory:** `c:\Users\sam\Documents\kerja\Daun_Merah`
 > **Struktur dokumentasi:** mulai dari [peta dokumentasi](README.md); semua file `daun_merah*.md` berada di folder ini (dipindah dari root). Referensi khusus: [daun_merah_ai.md](daun_merah_ai.md) (pemakaian AI: fitur, provider, limit, estimasi frekuensi) dan [daun_merah_vendor.md](daun_merah_vendor.md) (inventaris vendor/layanan eksternal).
 
 **Catatan riset S365:** evaluasi set lima pair AATAS menyimpulkan pair saat ini sudah cukup untuk fase asisten entry. Perluas pair hanya setelah outcome bersih per pair dan kualitas sumber harga cukup; rinciannya di `professional_llm_trader/riset.md` S365.
+
+## Changelog Session 510 (2026-11-24) — Verifikasi alert harga dan Mode Fokus sebagai tampilan awal
+
+**Uji awal produksi.** Alert Sentuh EUR/USD di 1,09125 tersimpan (HTTP 200). Daftar alert Railway berubah dari 0 menjadi 1 antara detik ke-5,6 dan ke-8,0 sejak permintaan pemasangan. Feed tick Deriv masih mengutip level target setelah daemon membaca alert, tetapi alert tetap aktif sampai detik ke-97,7. Alert uji dibatalkan (HTTP 200) dan daftar EUR/USD kembali kosong.
+
+**Penyebab dan perbaikan.** Pembaruan candle live untuk pair seperti EUR/USD hanya menyimpan harga. Pemeriksaan alert sekarang berjalan langsung dari pembaruan tersebut dan juga dari tick Deriv untuk langganan tambahan. Semua alert satu pair memakai harga sebelumnya yang sama. Telegram harus mengonfirmasi penerimaan sebelum alert dihapus. Jika Telegram menolak pengiriman, daemon mencoba lagi mulai 60 detik kemudian selama proses tetap hidup dan alert masih aktif. Penghapusan setelah pengiriman bersifat atomik dan menghormati lock penulisan API. Status Railway memuat jumlah pengiriman yang diterima Telegram sejak proses dimulai.
+
+**Tab Teknikal.** Setiap kali tab dibuka, Mode Fokus aktif. Ganti pair mempertahankan mode yang sedang dipakai. Tombol Buka Kembali Chart menampilkan chart, dan widget yang sudah dimuat dipertahankan saat masuk kembali ke fokus. Kartu fokus memakai daftar alert pair aktif dan menjelaskan instrumen yang belum mendukung alert. Versi aplikasi dan service worker naik bersama ke `2026.11.24.1`.
+
+**Verifikasi lokal.** `npm test` 1.712/1.712 lulus. Tes regresi mencakup pemicu dari candle live, lebih dari satu alert untuk pair yang sama, serta pengiriman ulang setelah penolakan Telegram.
+
+**Ekspektasi jeda.** Daftar alert baru dibaca Railway tiap 10 detik. Setelah termuat, harga Deriv diproses saat pembaruan tiba dan pesan masih bergantung pada respons Telegram. Jalur cadangan Yahoo menggunakan polling 60 detik saat harga dari stream tidak tersedia. Alert tetap berada di server saat aplikasi ditutup.
 
 ## Changelog Session 509 (2026-11-20) — Plan AJ: alert harga, mode fokus, dan pangkas M15 di tab Teknikal
 

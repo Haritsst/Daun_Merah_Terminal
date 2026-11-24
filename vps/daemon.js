@@ -149,15 +149,19 @@ async function redisCmd(...args) {
 }
 
 async function sendTelegram(text) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return false;
   try {
-    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'Markdown', disable_web_page_preview: true }),
       signal: AbortSignal.timeout(10000),
     });
+    const result = response.ok ? await response.json() : null;
+    if (result?.ok === true) return true;
+    console.warn(`daemon: sendTelegram ditolak (HTTP ${response.status})`);
   } catch (e) { console.warn('daemon: sendTelegram gagal:', e.message); }
+  return false;
 }
 
 // ── Web-push (pola api/_webpush.js — diduplikasi minimal, lihat catatan atas) ──
@@ -255,7 +259,7 @@ const lastLivePrice = {}; // yahooSymbol -> harga close terkini (live, dipakai Q
 //      → langganan tick on-demand, hanya selama ada alert aktif di pair itu.
 //   3. 4 pair yang TIDAK tersedia di endpoint market-data publik Deriv (NZDCAD,
 //      NZDCHF, CADCHF, CADJPY) → dihitung silang lewat leg USD yang sudah live
-//      (mis. NZDCAD = NZDUSD / USDCAD).
+//      (mis. NZDCAD = NZDUSD × USDCAD).
 //   4. Cadangan terakhir: Yahoo (pair=X, XAUUSD pakai GC=F) tiap 60 detik HANYA
 //      untuk pair yang alertnya belum bisa dihargai — mis. leg USD basi karena
 //      ws sedang reconnect.
@@ -265,8 +269,9 @@ const lastLivePrice = {}; // yahooSymbol -> harga close terkini (live, dipakai Q
 // maupun kuota, sedangkan polling Yahoo per pair per menit boros dan rawan 429.
 
 const PRICE_ALERTS_KEY = 'price_alerts:active'; // DUPLIKASI SADAR dari api/_price_alerts.js
+const PRICE_ALERTS_LOCK_KEY = 'lock:price_alerts_write';
 const PRICE_ALERTS_CACHE_TTL_MS = 10 * 1000;
-const ALERT_FIRE_DEDUPE_MS = 60 * 1000;
+const ALERT_RETRY_MS = 60 * 1000;
 const ALERT_PRICE_STALE_MS = 3 * 60 * 1000;
 const ALERT_YAHOO_POLL_MS = 60 * 1000;
 
@@ -285,7 +290,8 @@ const liveFxPrice = {};        // 'EURUSD' -> harga live terakhir (candle stream
 const liveFxAt = {};           // 'EURUSD' -> epoch ms update terakhir
 const alertTickSubs = new Map(); // symbol Deriv -> subscription id (kalau server sudah memberi)
 const alertLastPrice = {};     // pair -> harga sampel sebelumnya (dasar deteksi cross)
-const alertFiredAt = new Map();// alert id -> epoch ms terakhir dikirim (anti dobel)
+const pendingPriceAlerts = new Map();
+let priceAlertsDelivered = 0;
 let priceAlerts = [];
 let priceAlertsFetchedAt = 0;
 let priceAlertsInFlight = null;
@@ -350,7 +356,7 @@ function formatPriceAlertTelegram(alert, { currentPrice, previousPrice, nowMs = 
     `Level Target: ${Number(alert.target_price).toFixed(digits)}`,
     `Harga Pasar: ${Number(currentPrice).toFixed(digits)}${arah ? ' ' + arah : ''}`,
     `Waktu: ${wibClock(nowMs)} WIB`,
-    `Catatan: ${alert.note || 'Tidak ada catatan'}`,
+    `Catatan: ${(alert.note || 'Tidak ada catatan').replace(/([_*`\[])/g, '\\$1')}`,
   ].join('\n');
 }
 
@@ -420,6 +426,14 @@ async function fetchPriceAlerts(force = false) {
       if (!redisGuard.isDegraded()) {
         const raw = await redisCmd('GET', PRICE_ALERTS_KEY);
         priceAlerts = parsePriceAlerts(raw);
+        const activeIds = new Set(priceAlerts.map(alert => alert.id));
+        for (const id of pendingPriceAlerts.keys()) {
+          if (!activeIds.has(id)) pendingPriceAlerts.delete(id);
+        }
+        const activePairs = new Set(priceAlerts.map(alert => alert.pair));
+        for (const pair of Object.keys(alertLastPrice)) {
+          if (!activePairs.has(pair)) delete alertLastPrice[pair];
+        }
       }
     } catch (e) { /* pertahankan cache lama — alert tidak boleh hilang karena Redis hiccup */ }
     priceAlertsFetchedAt = Date.now();
@@ -486,45 +500,79 @@ async function pollYahooAlertPrices() {
   }
   for (const pair of unresolved) {
     const price = await fetchYahooAlertPrice(pair);
-    if (price != null) { liveFxPrice[pair] = price; liveFxAt[pair] = now; }
+    if (price != null) updatePriceAlertQuote(pair, price);
   }
-  if (unresolved.size) processPriceAlerts();
 }
 
-function processPriceAlerts() {
+function updatePriceAlertQuote(changedPair, quote) {
+  const now = Date.now();
+  liveFxPrice[changedPair] = quote;
+  liveFxAt[changedPair] = now;
   if (!priceAlerts.length) return;
   if (redisGuard.isDegraded()) return;
   if (!isFxMarketOpen()) return; // pasar tutup: alert tetap tersimpan, evaluasi berhenti
-  const now = Date.now();
-  for (const alert of priceAlerts.slice()) {
-    const price = alertPairPrice(alert.pair, liveFxPrice, liveFxAt, now);
-    if (!Number.isFinite(price)) continue;
-    const prev = alertLastPrice[alert.pair];
-    alertLastPrice[alert.pair] = price;
-    if (!Number.isFinite(prev)) continue; // butuh minimal dua sampel untuk deteksi tembus
-    if (!evaluatePriceAlert(alert, price, prev)) continue;
-    firePriceAlert(alert, price, prev).catch(e => console.warn('daemon: kirim alert harga gagal:', e.message));
+  const samples = new Map();
+  for (const alert of priceAlerts) {
+    const pair = alert.pair;
+    const base = pair.slice(0, 3), counter = pair.slice(3);
+    const fromUsdLeg = !ALERT_DERIV_SYMBOLS.includes('frx' + pair)
+      && [base + 'USD', 'USD' + base, counter + 'USD', 'USD' + counter].includes(changedPair);
+    if (pair !== changedPair && !fromUsdLeg) continue;
+    if (!samples.has(pair)) {
+      const price = alertPairPrice(pair, liveFxPrice, liveFxAt, now);
+      if (!Number.isFinite(price)) continue;
+      const previous = alertLastPrice[pair];
+      const prev = previous && now - previous.at <= ALERT_PRICE_STALE_MS ? previous.price : null;
+      samples.set(pair, { price, prev });
+      alertLastPrice[pair] = { price, at: now };
+    }
+    const { price, prev } = samples.get(pair);
+    if (pendingPriceAlerts.has(alert.id) || !evaluatePriceAlert(alert, price, prev)) continue;
+    const delivery = { alert, price, prev, triggeredAt: now, retryAt: 0, sent: false, busy: false };
+    pendingPriceAlerts.set(alert.id, delivery);
+    deliverPriceAlert(delivery);
   }
 }
 
-async function firePriceAlert(alert, price, previousPrice) {
-  const now = Date.now();
-  const last = alertFiredAt.get(alert.id) || 0;
-  if (now - last < ALERT_FIRE_DEDUPE_MS) return;
-  alertFiredAt.set(alert.id, now);
+const REMOVE_DELIVERED_PRICE_ALERT = `
+  if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+  local raw = redis.call('GET', KEYS[1])
+  if not raw then return 1 end
+  local alerts = cjson.decode(raw)
+  local remaining = {}
+  for _, alert in ipairs(alerts) do
+    if alert.id ~= ARGV[1] then table.insert(remaining, alert) end
+  end
+  if #remaining < #alerts then
+    redis.call('SET', KEYS[1], #remaining == 0 and '[]' or cjson.encode(remaining))
+  end
+  return 1
+`;
 
-  await sendTelegram(formatPriceAlertTelegram(alert, { currentPrice: price, previousPrice, nowMs: now }));
-  console.log(`daemon: alert harga ${alert.id} ${alert.pair} target ${alert.target_price} — Telegram dikirim`);
-
-  // Sekali bunyi = alert dihapus (keputusan yang sama dengan deduplikasi Q-5):
-  // trader memasang alert baru kalau ingin memantau level itu lagi.
-  priceAlerts = priceAlerts.filter(a => a.id !== alert.id);
-  priceAlertsFetchedAt = Date.now();
+async function deliverPriceAlert(delivery) {
+  if (delivery.busy || Date.now() < delivery.retryAt) return;
+  const { alert, price, prev, triggeredAt } = delivery;
+  delivery.busy = true;
   try {
-    const list = parsePriceAlerts(await redisCmd('GET', PRICE_ALERTS_KEY)).filter(a => a.id !== alert.id);
-    await redisCmd('SET', PRICE_ALERTS_KEY, JSON.stringify(list));
-  } catch (e) { console.warn('daemon: hapus alert harga setelah bunyi gagal:', e.message); }
-  syncAlertSubscriptions();
+    if (!delivery.sent) {
+      delivery.sent = await sendTelegram(formatPriceAlertTelegram(alert, { currentPrice: price, previousPrice: prev, nowMs: triggeredAt }));
+      if (!delivery.sent) {
+        delivery.retryAt = Date.now() + ALERT_RETRY_MS;
+        return;
+      }
+      priceAlertsDelivered++;
+      console.log(`daemon: alert harga ${alert.id} ${alert.pair} target ${alert.target_price} — Telegram menerima pesan`);
+    }
+    const removed = await redisCmd('EVAL', REMOVE_DELIVERED_PRICE_ALERT, '2', PRICE_ALERTS_KEY, PRICE_ALERTS_LOCK_KEY, alert.id);
+    if (removed !== 1) return; // API sedang menulis, ulangi tanpa mengirim pesan lagi
+    delivery.retryAt = Infinity; // refresh Redis berikutnya membuang entri pengiriman ini
+    priceAlerts = priceAlerts.filter(item => item.id !== alert.id);
+    syncAlertSubscriptions();
+  } catch (e) {
+    console.warn('daemon: simpan hasil alert harga gagal:', e.message);
+  } finally {
+    delivery.busy = false;
+  }
 }
 
 function handleAlertTick(tick) {
@@ -532,9 +580,7 @@ function handleAlertTick(tick) {
   const price = parseFloat(tick.quote);
   if (!Number.isFinite(price) || price <= 0) return;
   const pair = String(tick.symbol).replace(/^frx/, '');
-  liveFxPrice[pair] = price;
-  liveFxAt[pair] = Date.now();
-  processPriceAlerts();
+  updatePriceAlertQuote(pair, price);
 }
 
 function normalizeDerivCandle(ohlcv) {
@@ -584,8 +630,7 @@ async function handleOhlcvUpdate(ohlcv) {
   // setiap update ohlcv membawa close candle yang masih terbentuk (live), jadi
   // tidak perlu langganan tick tambahan untuk pair yang sudah ada di sini.
   const fxPair = String(ohlcv.symbol).replace(/^frx/, '');
-  liveFxPrice[fxPair] = candle.c;
-  liveFxAt[fxPair] = Date.now();
+  updatePriceAlertQuote(fxPair, candle.c);
   // Harga live berubah -> reaksi Q-5 di sini juga (event-driven), BUKAN nunggu
   // timer terpisah — dibatasi ZONE_MIN_CHECK_INTERVAL_MS per symbol supaya
   // tick yang deras (banyak per menit) tidak memaksa GET Redis per-tick juga
@@ -2473,7 +2518,7 @@ function startHttpServer() {
       redis_guard: redisGuard.state(),
       last_supervisor_heal_at: lastSupervisorHealAt,
       // PLAN AJ observability — jumlah alert aktif & langganan tick yang hidup.
-      price_alerts: { active: priceAlerts.length, tick_subs: alertTickSubs.size },
+      price_alerts: { active: priceAlerts.length, tick_subs: alertTickSubs.size, delivered: priceAlertsDelivered },
       // U-3 observability — Lapis 2 (auto-cancel) SENGAJA tidak ada di sini,
       // di-descope (lihat komentar besar U-3 di atas).
       auto_entry: { pairs: AUTO_ENTRY_PAIRS, hours_utc: AUTO_ENTRY_HOURS_UTC, hours_utc_audnzd: AUTO_ENTRY_HOURS_UTC_AUDNZD, consistency_hour_utc: AUTO_CONSISTENCY_HOUR_UTC, friday_tighten_hour_utc: FRIDAY_TIGHTEN_HOUR_UTC },
@@ -2498,7 +2543,12 @@ async function main() {
   // PLAN AJ: daftar alert disegarkan berkala (alert baru langsung dipantau tanpa
   // menunggu tick pair itu), dan Yahoo dipakai hanya untuk alert yang belum bisa
   // dihargai dari stream Deriv.
-  setInterval(() => fetchPriceAlerts(true).catch(() => {}), PRICE_ALERTS_CACHE_TTL_MS);
+  setInterval(async () => {
+    await fetchPriceAlerts(true);
+    if (!redisGuard.isDegraded()) {
+      for (const delivery of pendingPriceAlerts.values()) deliverPriceAlert(delivery);
+    }
+  }, PRICE_ALERTS_CACHE_TTL_MS);
   setInterval(() => pollYahooAlertPrices().catch(() => {}), ALERT_YAHOO_POLL_MS);
   // Q-5 TIDAK pakai timer sendiri lagi — dipicu langsung dari handleOhlcvUpdate
   // (event-driven, lihat komentar di atas maybeCheckPriceZone).
