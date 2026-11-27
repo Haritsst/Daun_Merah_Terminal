@@ -207,6 +207,37 @@ test('planAlertSymbols: daftar alert kosong = tidak ada langganan', () => {
   assert.deepEqual([...daemon.planAlertSymbols([])], []);
 });
 
+// ── Irama refresh: 30 detik, berhenti total saat pasar tutup ────────────────
+
+test('refreshPriceAlertsTick: 30 detik, nol command Redis saat pasar tutup', async () => {
+  const path = require.resolve('../../vps/daemon.js');
+  // 2026-11-28 = Sabtu (pasar tutup penuh), 2026-11-27 03:00 UTC = Jumat (buka).
+  let now = Date.UTC(2026, 10, 28, 12);
+  const commands = [];
+  const context = {
+    require: createRequire(path), module: { exports: {} }, console: { log() {}, warn() {} },
+    process: { env: { UPSTASH_REDIS_REST_URL_2: 'https://redis.test', REDIS_ACTIVE_ACCOUNT: '2' } },
+    Date: class extends Date {
+      constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return now; }
+    },
+    AbortSignal,
+    fetch: async (url, { body }) => {
+      commands.push(JSON.parse(body)[0]);
+      return { ok: true, json: async () => ({ result: '[]' }) };
+    },
+  };
+  runInNewContext(readFileSync(path, 'utf8'), context, { filename: path });
+  assert.equal(runInNewContext('PRICE_ALERTS_REFRESH_MS', context), 30000, 'refresh alert harga = 30 detik');
+
+  await runInNewContext('refreshPriceAlertsTick()', context);
+  assert.deepEqual(commands, [], 'sabtu: tidak ada GET Redis sama sekali');
+
+  now = Date.UTC(2026, 10, 27, 3);
+  await runInNewContext('refreshPriceAlertsTick()', context);
+  assert.deepEqual(commands, ['GET'], 'pasar buka: satu GET untuk menyegarkan daftar');
+});
+
 test('ALERT_DERIV_SYMBOLS: 4 pair yang tidak tersedia di feed Deriv TIDAK didaftarkan', () => {
   // Dokumentasi hidup: kalau Deriv menambah simbol ini, test ini yang mengingatkan
   // untuk memindahkannya dari jalur silang ke jalur langsung.

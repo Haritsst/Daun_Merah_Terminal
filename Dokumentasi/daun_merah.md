@@ -11,12 +11,32 @@ FORMAT   : ## Changelog Session NNN (YYYY-MM-DD) — Judul   (sesi terbaru SELAL
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Last updated:** 2026-11-27 (Session 511 — Batasi alert zona konfluensi Q-5 hanya untuk pair yang punya alert manual aktif)
+> **Last updated:** 2026-11-27 (Session 512 — Irama alert harga 30 detik + berhenti total saat pasar tutup)
 > **Branch:** main — semua perubahan deployed ke production
 > **Working directory:** `c:\Users\sam\Documents\kerja\Daun_Merah`
 > **Struktur dokumentasi:** mulai dari [peta dokumentasi](README.md); semua file `daun_merah*.md` berada di folder ini (dipindah dari root). Referensi khusus: [daun_merah_ai.md](daun_merah_ai.md) (pemakaian AI: fitur, provider, limit, estimasi frekuensi) dan [daun_merah_vendor.md](daun_merah_vendor.md) (inventaris vendor/layanan eksternal).
 
 **Catatan riset S365:** evaluasi set lima pair AATAS menyimpulkan pair saat ini sudah cukup untuk fase asisten entry. Perluas pair hanya setelah outcome bersih per pair dan kualitas sumber harga cukup; rinciannya di `professional_llm_trader/riset.md` S365.
+
+## Changelog Session 512 (2026-11-27) — Irama alert harga 30 detik dan berhenti total saat pasar tutup
+
+**Arahan.** Daftar alert harga dibaca daemon tiap 10 detik sepanjang 24 jam. Dua pemborosan: iramanya terlalu rapat untuk kebutuhan alert discretionary, dan pembacaan tetap jalan saat pasar tutup padahal tidak ada harga yang bisa bergerak. Target: irama 30 detik dan nol pembacaan selama pasar tutup, dengan evaluasi alert sendiri tetap reaktif.
+
+**Perubahan teknis.**
+1. `vps/daemon.js`: `PRICE_ALERTS_CACHE_TTL_MS` (10 detik) diganti `PRICE_ALERTS_REFRESH_MS` (30 detik) dan dipakai sekaligus sebagai jendela cache, supaya irama timer dan umur cache tidak bisa menyimpang.
+2. `vps/daemon.js`: siklus berkala dipindah ke fungsi `refreshPriceAlertsTick()` yang membaca Redis **hanya bila `isFxMarketOpen()`**. Retry pengiriman Telegram yang tertunda tetap dijalankan walau pasar tutup, supaya alert yang sudah terpicu sebelum tutup tidak tertahan sampai Senin.
+3. `vps/daemon.js`: `pollYahooAlertPrices()` memeriksa pasar tutup dan Redis degraded **sebelum** membaca apa pun, lalu memakai daftar alert in-memory (yang sudah disegarkan timer 30 detik) alih-alih `fetchPriceAlerts()` sendiri. Sebelumnya polling 60 detik itu selalu melewati cache 10 detik, jadi menambah 1 GET per menit sepanjang minggu.
+4. `vps/daemon.js`: pembacaan paksa saat WebSocket Deriv baru tersambung juga dilewati kalau pasar tutup.
+5. `test/vps/price_alerts_daemon.test.js`: 1 test baru yang menjalankan daemon di konteks terisolasi dengan tanggal terkunci — Sabtu menghasilkan nol command Redis, Jumat menghasilkan tepat satu GET, dan konstanta refresh dikunci 30.000 ms.
+
+**Yang TIDAK berubah.** Evaluasi alert tetap event-driven per tick/candle Deriv, jadi latensi alert yang sudah terpasang tidak bertambah. Yang berubah hanya kecepatan daftar alert baru terbaca: maksimal 30 detik (sebelumnya 10 detik). Alert yang dipasang saat pasar tutup baru mulai dipantau pada 30 detik pertama setelah pasar buka.
+
+**Hitung penghematan Redis (jalur alert saja).** Pasar buka menurut `isFxMarketOpen`: Minggu 22:00 UTC sampai Jumat 21:00 UTC = 119 jam/minggu (Senin 05:00 WIB sampai Sabtu 04:00 WIB).
+- Sebelum: timer 10 detik 24/7 = 8.640 GET/hari = 60.480/minggu; ditambah polling Yahoo 60 detik yang selalu melewati cache = 1.440/hari = 10.080/minggu. Total ±70.560 GET/minggu.
+- Sesudah: 2 GET/menit × 119 jam = 14.280/minggu; polling Yahoo tidak lagi menambah GET.
+- Selisih ±56.280 GET/minggu (sekitar 80% lalu lintas jalur alert), proyeksi ±244.000 command/bulan lebih hemat terhadap batas 500.000 free tier Upstash. Angka ini proyeksi aritmetika dari konstanta kode, bukan pembacaan metrik billing Upstash; verifikasi riil tetap lewat dashboard hari ke-3/ke-7 sesuai `daun_merah_vendor.md`.
+
+**Verifikasi.** `npm test` 1.715/1.715 lulus (termasuk test baru). Kode `vps/` hanya aktif setelah container Railway di-redeploy terpisah dari Vercel, jadi perilaku 30 detik dan penghentian saat tutup belum diverifikasi di Railway.
 
 ## Changelog Session 511 (2026-11-27) — Batasi alert zona konfluensi Q-5 hanya untuk pair yang punya alert manual aktif
 

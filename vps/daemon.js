@@ -247,7 +247,7 @@ const lastLivePrice = {}; // yahooSymbol -> harga close terkini (live, dipakai Q
 // PLAN AJ: alert harga discretionary tab Teknikal.
 //
 // Alur: api/admin.js?action=price_alerts menulis daftar alert ke Redis → daemon
-// membaca daftar itu (cache 10 detik), memastikan tick symbol yang dibutuhkan
+// membaca daftar itu (refresh 30 detik, hanya saat pasar buka), memastikan tick symbol yang dibutuhkan
 // tersubscribe di WS Deriv yang SAMA dengan candle Q-3, mengevaluasi tiap tick,
 // lalu mengirim Telegram dan MENGHAPUS alert yang sudah bunyi.
 //
@@ -270,7 +270,10 @@ const lastLivePrice = {}; // yahooSymbol -> harga close terkini (live, dipakai Q
 
 const PRICE_ALERTS_KEY = 'price_alerts:active'; // DUPLIKASI SADAR dari api/_price_alerts.js
 const PRICE_ALERTS_LOCK_KEY = 'lock:price_alerts_write';
-const PRICE_ALERTS_CACHE_TTL_MS = 10 * 1000;
+// 30 detik: cukup responsif untuk alert discretionary, tapi GET Redis-nya tinggal
+// sepertiga versi 10 detik. Saat pasar tutup refresh BERHENTI total (lihat
+// refreshPriceAlertsTick) — harga tidak bergerak, jadi GET-nya cuma membuang kuota.
+const PRICE_ALERTS_REFRESH_MS = 30 * 1000;
 const ALERT_RETRY_MS = 60 * 1000;
 const ALERT_PRICE_STALE_MS = 3 * 60 * 1000;
 const ALERT_YAHOO_POLL_MS = 60 * 1000;
@@ -419,7 +422,7 @@ function planAlertSymbols(alerts = priceAlerts) {
 
 async function fetchPriceAlerts(force = false) {
   const now = Date.now();
-  if (!force && now - priceAlertsFetchedAt < PRICE_ALERTS_CACHE_TTL_MS) return priceAlerts;
+  if (!force && now - priceAlertsFetchedAt < PRICE_ALERTS_REFRESH_MS) return priceAlerts;
   if (priceAlertsInFlight) return priceAlertsInFlight;
   priceAlertsInFlight = (async () => {
     try {
@@ -489,10 +492,15 @@ async function fetchYahooAlertPrice(pair) {
 }
 
 async function pollYahooAlertPrices() {
-  const alerts = await fetchPriceAlerts();
-  if (!alerts.length) return;
-  if (redisGuard.isDegraded()) return;
+  // Pasar tutup = tidak ada harga yang bergerak: jangan buang GET Redis maupun
+  // panggilan Yahoo. Pemeriksaan ini SEBELUM fetch supaya weekend benar-benar
+  // nol command dari jalur alert.
   if (!isFxMarketOpen()) return;
+  if (redisGuard.isDegraded()) return;
+  // Daftar alert sudah disegarkan refreshPriceAlertsTick tiap 30 detik; baca
+  // salinan in-memory supaya polling 60 detik ini tidak menambah GET sendiri.
+  const alerts = priceAlerts;
+  if (!alerts.length) return;
   const now = Date.now();
   const unresolved = new Set();
   for (const alert of alerts) {
@@ -501,6 +509,18 @@ async function pollYahooAlertPrices() {
   for (const pair of unresolved) {
     const price = await fetchYahooAlertPrice(pair);
     if (price != null) updatePriceAlertQuote(pair, price);
+  }
+}
+
+// Satu siklus berkala alert harga: segarkan daftar dari Redis, lalu ulangi
+// pengiriman yang tertunda. Daftar TIDAK disegarkan saat pasar tutup — tidak ada
+// harga yang bisa memicu alert, jadi GET Redis-nya murni pemborosan kuota.
+// Retry Telegram tetap jalan supaya alert yang terpicu sebelum tutup tidak
+// tertahan sampai Senin.
+async function refreshPriceAlertsTick() {
+  if (isFxMarketOpen()) await fetchPriceAlerts(true);
+  if (!redisGuard.isDegraded()) {
+    for (const delivery of pendingPriceAlerts.values()) deliverPriceAlert(delivery);
   }
 }
 
@@ -747,7 +767,9 @@ function connectDerivStream() {
     // PLAN AJ: langganan tick alert hidup di socket ini — socket baru = langganan
     // lama hilang, jadi peta langganan dikosongkan lalu disinkronkan ulang.
     alertTickSubs.clear();
-    setTimeout(() => { fetchPriceAlerts(true).catch(() => {}); }, 2000);
+    setTimeout(() => {
+      if (isFxMarketOpen()) fetchPriceAlerts(true).catch(() => {});
+    }, 2000);
     let i = 0;
     for (const derivSymbol of Object.values(YAHOO_TO_DERIV_SYMBOL)) {
       // Stagger subscribe supaya tidak burst 14 request dalam 1 tick.
@@ -2568,12 +2590,7 @@ async function main() {
   // PLAN AJ: daftar alert disegarkan berkala (alert baru langsung dipantau tanpa
   // menunggu tick pair itu), dan Yahoo dipakai hanya untuk alert yang belum bisa
   // dihargai dari stream Deriv.
-  setInterval(async () => {
-    await fetchPriceAlerts(true);
-    if (!redisGuard.isDegraded()) {
-      for (const delivery of pendingPriceAlerts.values()) deliverPriceAlert(delivery);
-    }
-  }, PRICE_ALERTS_CACHE_TTL_MS);
+  setInterval(() => refreshPriceAlertsTick().catch(() => {}), PRICE_ALERTS_REFRESH_MS);
   setInterval(() => pollYahooAlertPrices().catch(() => {}), ALERT_YAHOO_POLL_MS);
   // Q-5 TIDAK pakai timer sendiri lagi — dipicu langsung dari handleOhlcvUpdate
   // (event-driven, lihat komentar di atas maybeCheckPriceZone).
@@ -2611,7 +2628,7 @@ module.exports = {
   // PLAN AJ (pure/testable) — alert harga manual tab Teknikal:
   evaluatePriceAlert, formatPriceAlertTelegram, alertPairPrice, planAlertSymbols,
   parsePriceAlerts, alertPipSize, alertPriceDecimals,
-  ALERT_DERIV_SYMBOLS, PRICE_ALERTS_KEY,
+  ALERT_DERIV_SYMBOLS, PRICE_ALERTS_KEY, PRICE_ALERTS_REFRESH_MS, refreshPriceAlertsTick,
   // Audit AATAS 2026-11-17 — SOT "posisi hidup" (cermin isLiveExposure api/_auto_entry_guard.js):
   isLiveAutoSetup,
   // U-5b (pure/testable):
