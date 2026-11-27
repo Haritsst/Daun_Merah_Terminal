@@ -298,6 +298,10 @@ let priceAlertsDelivered = 0;
 let priceAlerts = [];
 let priceAlertsFetchedAt = 0;
 let priceAlertsInFlight = null;
+// True hanya kalau pembacaan terakhir benar-benar sampai ke Redis (bukan cache,
+// bukan degraded). Dipakai memutuskan boleh-tidaknya retry Telegram: retry dari
+// daftar basi bisa mengirim alert yang sudah dibatalkan user.
+let priceAlertsLastReadOk = false;
 
 function alertPriceDecimals(pair) {
   if (pair === 'XAUUSD') return 2;
@@ -425,6 +429,7 @@ async function fetchPriceAlerts(force = false) {
   if (!force && now - priceAlertsFetchedAt < PRICE_ALERTS_REFRESH_MS) return priceAlerts;
   if (priceAlertsInFlight) return priceAlertsInFlight;
   priceAlertsInFlight = (async () => {
+    let readOk = false;
     try {
       if (!redisGuard.isDegraded()) {
         const raw = await redisCmd('GET', PRICE_ALERTS_KEY);
@@ -437,8 +442,10 @@ async function fetchPriceAlerts(force = false) {
         for (const pair of Object.keys(alertLastPrice)) {
           if (!activePairs.has(pair)) delete alertLastPrice[pair];
         }
+        readOk = true;
       }
     } catch (e) { /* pertahankan cache lama — alert tidak boleh hilang karena Redis hiccup */ }
+    priceAlertsLastReadOk = readOk;
     priceAlertsFetchedAt = Date.now();
     priceAlertsInFlight = null;
     syncAlertSubscriptions();
@@ -513,15 +520,18 @@ async function pollYahooAlertPrices() {
 }
 
 // Satu siklus berkala alert harga: segarkan daftar dari Redis, lalu ulangi
-// pengiriman yang tertunda. Daftar TIDAK disegarkan saat pasar tutup — tidak ada
-// harga yang bisa memicu alert, jadi GET Redis-nya murni pemborosan kuota.
-// Retry Telegram tetap jalan supaya alert yang terpicu sebelum tutup tidak
-// tertahan sampai Senin.
+// pengiriman yang tertunda. Pasar tutup = seluruh siklus berhenti, termasuk
+// retry Telegram: daftar tidak dibaca, jadi retry akan memakai state lama dan
+// bisa mengirim alert yang sudah dibatalkan user sejak Jumat malam.
 async function refreshPriceAlertsTick() {
-  if (isFxMarketOpen()) await fetchPriceAlerts(true);
-  if (!redisGuard.isDegraded()) {
-    for (const delivery of pendingPriceAlerts.values()) deliverPriceAlert(delivery);
-  }
+  if (!isFxMarketOpen()) return;
+  // Baca daftar DULU — pembacaan ini sekaligus membuang pengiriman tertunda yang
+  // alertnya sudah tidak ada, sehingga tidak ada retry dari alert yang dibatalkan.
+  await fetchPriceAlerts(true);
+  // Redis hiccup (GET gagal) atau degraded: jangan kirim dari daftar basi. Lebih
+  // baik retry tertunda satu siklus daripada mengirim alert yang mungkin batal.
+  if (!priceAlertsLastReadOk || redisGuard.isDegraded()) return;
+  for (const delivery of pendingPriceAlerts.values()) deliverPriceAlert(delivery);
 }
 
 function updatePriceAlertQuote(changedPair, quote) {

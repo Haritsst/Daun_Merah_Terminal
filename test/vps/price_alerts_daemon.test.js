@@ -238,6 +238,46 @@ test('refreshPriceAlertsTick: 30 detik, nol command Redis saat pasar tutup', asy
   assert.deepEqual(commands, ['GET'], 'pasar buka: satu GET untuk menyegarkan daftar');
 });
 
+test('refreshPriceAlertsTick: alert yang dibatalkan user tidak dikirim ulang dari state lama', async () => {
+  const path = require.resolve('../../vps/daemon.js');
+  let now = Date.UTC(2026, 10, 28, 12); // Sabtu — pasar tutup
+  const commands = [];
+  let telegramCalls = 0;
+  const context = {
+    require: createRequire(path), module: { exports: {} }, console: { log() {}, warn() {} },
+    process: { env: { UPSTASH_REDIS_REST_URL_2: 'https://redis.test', REDIS_ACTIVE_ACCOUNT: '2', TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: 'c' } },
+    Date: class extends Date {
+      constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return now; }
+    },
+    AbortSignal,
+    fetch: async (url, { body }) => {
+      if (String(url).startsWith('https://api.telegram.org/')) {
+        telegramCalls++;
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      }
+      commands.push(JSON.parse(body)[0]);
+      return { ok: true, json: async () => ({ result: '[]' }) }; // daftar alert KOSONG = alert sudah dibatalkan
+    },
+  };
+  runInNewContext(readFileSync(path, 'utf8'), context, { filename: path });
+  // Pengiriman tertunda dari alert yang SUDAH dibatalkan user (tidak ada lagi di Redis).
+  runInNewContext(`pendingPriceAlerts.set('pa_batal', {
+    alert: { id: 'pa_batal', pair: 'EURUSD', target_price: 1.085, direction: 'touch', note: '' },
+    price: 1.085, prev: 1.0848, triggeredAt: Date.now(), retryAt: 0, sent: false, busy: false,
+  })`, context);
+
+  await runInNewContext('refreshPriceAlertsTick()', context);
+  assert.equal(telegramCalls, 0, 'sabtu: retry Telegram ditahan, alert batal tidak terkirim');
+  assert.deepEqual(commands, [], 'sabtu: tidak ada pembacaan Redis sama sekali');
+
+  now = Date.UTC(2026, 10, 30, 3); // Senin — pasar buka
+  await runInNewContext('refreshPriceAlertsTick()', context);
+  assert.deepEqual(commands, ['GET'], 'pembacaan pertama saat buka menyaring lebih dulu');
+  assert.equal(telegramCalls, 0, 'alert batal tersaring sebelum retry dijalankan');
+  assert.equal(runInNewContext('pendingPriceAlerts.size', context), 0, 'pengiriman tertunda dibuang');
+});
+
 test('ALERT_DERIV_SYMBOLS: 4 pair yang tidak tersedia di feed Deriv TIDAK didaftarkan', () => {
   // Dokumentasi hidup: kalau Deriv menambah simbol ini, test ini yang mengingatkan
   // untuk memindahkannya dari jalur silang ke jalur langsung.

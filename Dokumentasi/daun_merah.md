@@ -36,7 +36,9 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 - Sesudah: 2 GET/menit × 119 jam = 14.280/minggu; polling Yahoo tidak lagi menambah GET.
 - Selisih ±56.280 GET/minggu (sekitar 80% lalu lintas jalur alert), proyeksi ±244.000 command/bulan lebih hemat terhadap batas 500.000 free tier Upstash. Angka ini proyeksi aritmetika dari konstanta kode, bukan pembacaan metrik billing Upstash; verifikasi riil tetap lewat dashboard hari ke-3/ke-7 sesuai `daun_merah_vendor.md`.
 
-**Verifikasi.** `npm test` 1.715/1.715 lulus (termasuk test baru). Kode `vps/` hanya aktif setelah container Railway di-redeploy terpisah dari Vercel, jadi perilaku 30 detik dan penghentian saat tutup belum diverifikasi di Railway.
+**Celah yang ditutup sesudah review.** Versi pertama perubahan ini tetap menjalankan retry Telegram saat pasar tutup sementara daftar alert tidak dibaca. Akibatnya alert yang terpicu di menit-menit terakhir sebelum tutup dan gagal terkirim masih bisa dicoba ulang sepanjang weekend walau user sudah membatalkannya, karena daemon hanya memegang salinan daftar hari Jumat. Sekarang `refreshPriceAlertsTick` berhenti total saat pasar tutup, dan saat pasar buka membaca daftar lebih dahulu (pembacaan itu sekaligus membuang pengiriman tertunda yang alertnya sudah tidak ada), baru menjalankan retry. Retry juga ditahan kalau pembacaan gagal (Redis hiccup) atau degraded, supaya tidak ada pesan yang lahir dari daftar basi. Konsekuensinya: alert yang terpicu di menit-menit terakhir sebelum tutup dan gagal terkirim akan tertunda sampai pasar buka, bukan terkirim di weekend. Test baru menguji dua hal itu: Sabtu = nol command Redis dan nol Telegram, Senin = satu pembacaan yang menyaring alert batal sebelum retry.
+
+**Verifikasi.** `npm test` 1.716/1.716 lulus (termasuk dua test baru). Kode `vps/` hanya aktif setelah container Railway di-redeploy terpisah dari Vercel, jadi perilaku 30 detik dan penghentian saat tutup belum diverifikasi di Railway.
 
 ## Changelog Session 511 (2026-11-27) — Batasi alert zona konfluensi Q-5 hanya untuk pair yang punya alert manual aktif
 
