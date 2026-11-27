@@ -11,12 +11,22 @@ FORMAT   : ## Changelog Session NNN (YYYY-MM-DD) — Judul   (sesi terbaru SELAL
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Last updated:** 2026-11-24 (Session 510 — Verifikasi alert harga dan Mode Fokus sebagai tampilan awal)
+> **Last updated:** 2026-11-27 (Session 511 — Batasi alert zona konfluensi Q-5 hanya untuk pair yang punya alert manual aktif)
 > **Branch:** main — semua perubahan deployed ke production
 > **Working directory:** `c:\Users\sam\Documents\kerja\Daun_Merah`
 > **Struktur dokumentasi:** mulai dari [peta dokumentasi](README.md); semua file `daun_merah*.md` berada di folder ini (dipindah dari root). Referensi khusus: [daun_merah_ai.md](daun_merah_ai.md) (pemakaian AI: fitur, provider, limit, estimasi frekuensi) dan [daun_merah_vendor.md](daun_merah_vendor.md) (inventaris vendor/layanan eksternal).
 
 **Catatan riset S365:** evaluasi set lima pair AATAS menyimpulkan pair saat ini sudah cukup untuk fase asisten entry. Perluas pair hanya setelah outcome bersih per pair dan kualitas sumber harga cukup; rinciannya di `professional_llm_trader/riset.md` S365.
+
+## Changelog Session 511 (2026-11-27) — Batasi alert zona konfluensi Q-5 hanya untuk pair yang punya alert manual aktif
+
+**Diagnosis.** Pengguna melaporkan masih menerima pesan Telegram `Alert Level Harga` (zona konfluensi Pivot/SnR Q-5) untuk EUR/USD meskipun daftar alert manual `price_alerts:active` sudah 0. Penyebabnya: `checkPriceZonesFor` di `vps/daemon.js` mengevaluasi `ohlcv_analysis:<symbol>` untuk semua pair yang pernah dianalisa secara otomatis dan mengirim Telegram tiap 4 jam tanpa memeriksa apakah user sedang memasang alert aktif pada pair tersebut.
+
+**Perubahan teknis.**
+1. `vps/daemon.js`: menambah helper `yahooSymbolToAlertPair` dan `hasActivePriceAlertForSymbol`, lalu memasang gate di awal `checkPriceZonesFor(yahooSymbol)` agar pengecekan dan pengiriman alert zona konfluensi Q-5 (`Alert Level Harga`) **hanya berjalan jika pair tersebut sedang memiliki alert manual aktif** di `priceAlerts` (`price_alerts:active`). Saat daftar alert pair itu kosong (sudah terpicu/dihapus), notif zona otomatis ikut berhenti total.
+2. `test/vps/vps_daemon.test.js`: menambah 2 unit test untuk `yahooSymbolToAlertPair` dan `hasActivePriceAlertForSymbol` (termasuk mapping `GC=F` -> `XAUUSD`, dan kondisi array kosong/null).
+
+**Verifikasi lokal.** `npm test` 1.714/1.714 lulus.
 
 ## Changelog Session 510 (2026-11-24) — Verifikasi alert harga dan Mode Fokus sebagai tampilan awal
 

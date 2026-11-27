@@ -11,6 +11,7 @@ const path = require('path');
 
 const {
   mergeClosedCandle, normalizeDerivCandle, isHighImpactCategory, priceInZone,
+  yahooSymbolToAlertPair, hasActivePriceAlertForSymbol,
   YAHOO_TO_DERIV_SYMBOL, priceCrossesLevel, parseOpenSetupWatchlist, AUTO_SETUP_WATCH_KEY,
 } = require('../../vps/daemon.js');
 const { mapYahooSymbolToDeriv } = require('../../api/_ohlcv_fetch.js');
@@ -99,6 +100,26 @@ test('priceInZone: input non-finite -> false, bukan crash', () => {
   assert.equal(priceInZone(NaN, 1.085, 0.001), false);
   assert.equal(priceInZone(1.085, null, 0.001), false);
   assert.equal(priceInZone(1.085, 1.085, undefined), false);
+});
+
+// ── hasActivePriceAlertForSymbol (gate Q-5 hanya saat ada alert aktif pair) ─
+
+test('yahooSymbolToAlertPair: konversi symbol Yahoo ke pair alert', () => {
+  assert.equal(yahooSymbolToAlertPair('EURUSD=X'), 'EURUSD');
+  assert.equal(yahooSymbolToAlertPair('GC=F'), 'XAUUSD');
+  assert.equal(yahooSymbolToAlertPair('GBPJPY=X'), 'GBPJPY');
+  assert.equal(yahooSymbolToAlertPair(''), '');
+});
+
+test('hasActivePriceAlertForSymbol: hanya true untuk pair yang sedang punya alert aktif', () => {
+  assert.equal(hasActivePriceAlertForSymbol('EURUSD=X', []), false);
+  assert.equal(hasActivePriceAlertForSymbol('EURUSD=X', null), false);
+
+  const alerts = [{ id: '1', pair: 'EURUSD', target_price: 1.1 }, { id: '2', pair: 'XAUUSD', target_price: 2700 }];
+  assert.equal(hasActivePriceAlertForSymbol('EURUSD=X', alerts), true);
+  assert.equal(hasActivePriceAlertForSymbol('GC=F', alerts), true);
+  assert.equal(hasActivePriceAlertForSymbol('GBPUSD=X', alerts), false);
+  assert.equal(hasActivePriceAlertForSymbol('USDJPY=X', alerts), false);
 });
 
 // ── Q-7: priceCrossesLevel (watcher event-driven TP/SL setup_log_auto:v1) ───

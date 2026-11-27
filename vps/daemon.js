@@ -1554,6 +1554,18 @@ const zoneDataCache = {};      // symbol -> { conf, fetchedAt }
 const zoneFetchInFlight = {};  // symbol -> Promise sedang refresh (cegah thundering-herd saat cache basi)
 const lastZoneCheckAt = {};
 
+function yahooSymbolToAlertPair(yahooSymbol) {
+  if (!yahooSymbol) return '';
+  if (yahooSymbol === 'GC=F') return 'XAUUSD';
+  return String(yahooSymbol).replace(/=X$/i, '').toUpperCase();
+}
+
+function hasActivePriceAlertForSymbol(yahooSymbol, alerts = priceAlerts) {
+  const targetPair = yahooSymbolToAlertPair(yahooSymbol);
+  if (!targetPair || !Array.isArray(alerts) || alerts.length === 0) return false;
+  return alerts.some(a => a && String(a.pair || '').toUpperCase() === targetPair);
+}
+
 function priceInZone(price, center, tolerance) {
   if (!Number.isFinite(price) || !Number.isFinite(center) || !Number.isFinite(tolerance)) return false;
   return Math.abs(price - center) <= tolerance;
@@ -1593,6 +1605,7 @@ async function getZoneData(yahooSymbol) {
 }
 
 async function checkPriceZonesFor(yahooSymbol) {
+  if (!hasActivePriceAlertForSymbol(yahooSymbol)) return;
   const price = lastLivePrice[yahooSymbol];
   if (price == null) return; // belum ada data live dari Q-3 untuk pair ini
   const conf = await getZoneData(yahooSymbol);
@@ -2576,6 +2589,7 @@ if (require.main === module) main();
 
 module.exports = {
   mergeClosedCandle, normalizeDerivCandle, isHighImpactCategory, priceInZone,
+  yahooSymbolToAlertPair, hasActivePriceAlertForSymbol,
   ZONE_DATA_CACHE_TTL_MS,
   YAHOO_TO_DERIV_SYMBOL, DERIV_TO_YAHOO_SYMBOL,
   // Q-7 (pure/testable):
