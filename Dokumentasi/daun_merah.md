@@ -29,6 +29,10 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 **Verifikasi.** Penelusuran statis sumber dan konsumennya. Suite lokal `npm test` lulus 1.716/1.716. Evaluasi ini belum mencakup generasi ulang Ringkasan atau pengukuran kualitas keluaran produksi.
 
+**Setelah membaca lampiran audit awal S513.** Dua temuan tambahan di Ringkasan layak diprioritaskan. Pertama, `realYieldBlock` menggabungkan angka bertanggal dengan tafsiran mekanis carry USD berdasarkan ambang 2,0%. Pertahankan angka dan tanggalnya, serta beri tafsiran ruang terpisah dengan bukti yang relevan bila dibutuhkan. Ini koreksi cepat bersama Penutup FX. Kedua, peringatan `FORBIDDEN_PHRASES` dan `OFF_TOPIC_TERMS` hanya menambah log sebelum narasi diteruskan ke jalur penyimpanan. Teks status kalender dari server membantu model, tetapi kualitas klaim yang benar-benar tampil perlu diperiksa pada sampel keluaran beserta input yang sama. Prioritas awal pemeriksaan adalah angka material, keputusan aktual vs ekspektasi, dan atribusi headline. Kelulusan tes repo mengukur regresi yang tercakup oleh tes.
+
+**Temuan lain dari S513.** AI Coach meminta evaluasi keselarasan setiap trade bahkan saat snapshot kosong, meski statistik utama sudah dihitung server. Saat ditindaklanjuti, beri status bukti tidak cukup dan pakai statistik server sebagaimana diberikan. Kritikus secara desain mencari keberatan risiko, dengan `lanjut` berarti tidak ada keberatan berarti yang ditemukan. Target 5–9 kalimat sudah berupa batas lunak dan layak dinilai lewat sampel narasi. Semua ini masih hasil telaah, tanpa perubahan perilaku aplikasi.
+
 ## Changelog Session 513 (2026-11-29) — Audit prompting semua fitur AI (read-only, tanpa perubahan prompt)
 
 **Arahan.** Audit apakah prompting Daun Merah informatif untuk trader dan akurat sebagai bahan informasi trading; laporkan temuan, jangan langsung mengganti prompt.
