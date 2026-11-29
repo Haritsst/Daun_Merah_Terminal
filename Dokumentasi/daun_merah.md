@@ -11,12 +11,44 @@ FORMAT   : ## Changelog Session NNN (YYYY-MM-DD) — Judul   (sesi terbaru SELAL
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Last updated:** 2026-11-27 (Session 512 — Irama alert harga 30 detik + berhenti total saat pasar tutup)
+> **Last updated:** 2026-11-29 (Session 513 — Audit prompting semua fitur AI, read-only)
 > **Branch:** main — semua perubahan deployed ke production
 > **Working directory:** `c:\Users\sam\Documents\kerja\Daun_Merah`
 > **Struktur dokumentasi:** mulai dari [peta dokumentasi](README.md); semua file `daun_merah*.md` berada di folder ini (dipindah dari root). Referensi khusus: [daun_merah_ai.md](daun_merah_ai.md) (pemakaian AI: fitur, provider, limit, estimasi frekuensi) dan [daun_merah_vendor.md](daun_merah_vendor.md) (inventaris vendor/layanan eksternal).
 
 **Catatan riset S365:** evaluasi set lima pair AATAS menyimpulkan pair saat ini sudah cukup untuk fase asisten entry. Perluas pair hanya setelah outcome bersih per pair dan kualitas sumber harga cukup; rinciannya di `professional_llm_trader/riset.md` S365.
+
+## Changelog Session 513 (2026-11-29) — Audit prompting semua fitur AI (read-only, tanpa perubahan prompt)
+
+**Arahan.** Audit apakah prompting Daun Merah informatif untuk trader dan akurat sebagai bahan informasi trading; laporkan temuan, jangan langsung mengganti prompt.
+
+**Lingkup.** 12 prompt aktif diperiksa kode pembangunnya, data yang benar-benar masuk, dan penjaga kode di hilir: Ringkasan Call 1 (`DIGEST_SYSTEM_DEFAULT`), Call 2 CB bias (`biasPrompt`), Call 4 pemantau tesis (`monitorPrompt`) di `api/market-digest.js`; Analisa per Pair `prime-v3` (`api/_manual_analysis.js` `PROMPT_RULES` + `api/admin.js`); Analisa Fundamental; Kritikus `ohlcv_critic` + Gate A (`CRITIC_SYSTEM_PROMPT` + `professionalPrompt('critic')`); AATAS Call 1 makro dan Call 2 teknikal (`professionalPrompt('macro'/'technical')`); Review Posisi virtual (`professionalPrompt('review')`); AI Coach Jurnal dan Diagnosa Perilaku (`api/journal.js`); Translate NEWS (`api/_news_translate.js`); ekstraksi pandangan institusi (`api/_institution_views.js`). Pre-Entry Check tidak dihitung karena sudah tidak dirutekan sejak 2026-10-22.
+
+**Metode dan batas.** Audit statis: baca prompt, blok data yang disuntik, dan guard/validator yang berjalan setelah jawaban model. Nol panggilan AI berbayar, nol sampel output live sesi ini. Kualitas historis output produksi (apakah narasi lama akurat) tidak diuji ulang; yang dinilai adalah kemampuan prompt dan kode mencegah/menandai kesalahan, bukan hasil satu sampel.
+
+**Yang terbukti kuat (jangan diubah tanpa alasan baru).**
+1. AATAS memisahkan data per tahap, bukan cuma melarang lewat kalimat: Call 1 tidak menerima candle/indikator sama sekali, Call 2 tidak menerima RSI/MACD dan menerima arah sebagai fakta terkunci. Ini sesuai temuan riset sebelumnya bahwa konteks tak relevan merusak penalaran walau model "tahu" itu tak relevan.
+2. Klaim angka AATAS diverifikasi kode: `evidence_claims` dicocokkan ke `[FAKTA BERSUMBER]` (id, actual, previous, forecast) di `_aatas_operational_entry.js`, dan teks yang menyebut RSI/MACD/SMA/EMA/pivot ditolak `AATAS_FORBIDDEN_INDICATOR_RE`.
+3. Skor fundamental dua sisi wajib berjumlah 100 dan `score_pct` diturunkan kode, jadi angka keyakinan tidak bisa selalu tinggi.
+4. Analisa manual `prime-v3` menghitung bukti teknikal di server (`technicalEvidence`), menghitung RR pada sisi konservatif, menyusun trigger di kode, dan menolak `macro_reason` yang menyebut COT/retail/indikator.
+5. Ringkasan memberi tag status rilis kalender dan tag sesi dari kode, bukan perhitungan model, sehingga kesalahan "besok" untuk event yang sudah lewat tidak lagi bergantung pada kepatuhan model.
+6. Call 4 mewajibkan kutipan headline verbatim dan memvalidasi `entry_id` ke daftar posisi server, jadi kutipan karangan gugur.
+7. Prompt institusi dan Analisa manual menyatakan sumber sebagai data tak tepercaya; prompt institusi juga memaksa kutipan dan penanda horizon mingguan yang divalidasi.
+
+**Temuan yang perlu keputusan user (belum diubah).**
+1. **Tiga prompt Ringkasan tidak punya aturan anti-injection.** `api/market-digest.js` menyuntik sampai 80 headline mentah + deskripsi, headline Call 2, dan 30 headline Call 4 tanpa satu pun kalimat "sumber adalah data, bukan instruksi" — padahal prompt lain (`_aatas_professional_prompt.js` COMMON, `_manual_analysis.js` PROMPT_RULES, `_institution_views.js`) sudah punya. Risiko: headline yang berbunyi seperti perintah bisa mengarahkan narasi. Biaya perbaikan satu baris per prompt.
+2. **Penutup FX Ringkasan meminta kesimpulan "satu mata uang terkuat + satu terlemah" padahal data pengukur kekuatan sengaja tidak dikirim.** Harga, currency strength, dan korelasi dicabut dari Call 1 (keputusan 2026-08-31), jadi kesimpulan itu opini dari headline, bukan pengukuran. Kalimat penutup berformat tegas sehingga paling mudah dibaca sebagai sinyal arah. Pilihan: beri label tegas sebagai opini headline, izinkan "tidak dapat disimpulkan", atau hapus kewajiban satu pemenang.
+3. **Pemilihan pasar Polymarket untuk prompt tidak memakai volume.** Filter `movers` hanya `|Δ1d| >= 4` poin persen, lalu diurutkan; pasar tipis bisa masuk empat teratas, sementara prompt menyuruh menyebut "pergeseran tajam = pasar prediksi baru berubah pikiran". Perlu ambang volume atau hapus framing sebab-akibatnya.
+4. **Blok real yield menyisipkan interpretasi hardcoded ke dalam blok berlabel data live.** `realYieldBlock` menulis sendiri `ELEVATED — mendukung carry USD` (`real > 2.0`) dan `rendah/negatif — mengurangi dukungan carry USD`, lalu blok itu dikirim dengan judul `DATA REAL YIELD USD (LIVE — gunakan ini)`. Ambang 2,0% adalah label kode, bukan hubungan yang diukur; model menerimanya sebagai fakta.
+5. **CB bias (Call 2) tetap titik akurasi terlemah untuk info publik.** Dasar klasifikasi adalah headline + sebagian fundamental, `confidence` High/Medium adalah kategori model (bukan probabilitas), boilerplate wire ("Interest Rate Probabilities") masih bisa lolos, dan tidak ada tampilan "headline dasar" per mata uang di luar `source_headlines`. Dampaknya tidak berhenti di kartu Bias: `_computePrimeManualDirection` memakai bias ini (butuh selisih 2 tingkat, confidence Medium/High, tanpa `divergence_warning`) untuk mengunci arah makro Analisa manual, dan blok fundamental yang sama masuk konteks AATAS Call 1.
+6. **Kritikus satu arah secara desain.** `CRITIC_SYSTEM_PROMPT` menyuruh mencari alasan untuk TIDAK entry dulu, maksimal 3 keberatan, dan hanya "lanjut" bila tidak ada. Wajar untuk lapisan veto risiko, tapi verdict "lanjut" bukan bukti setup bagus dan tidak boleh dibaca sebagai penilaian seimbang.
+7. **AI Coach Jurnal:** system prompt mengunci framework trader ke "CB bias, regime, COT, thesis fundamental" dan meminta penilaian keselarasan per trade, termasuk trade yang snapshot-nya kosong. Prompt performa juga tidak melarang hitung ulang statistik (prompt Diagnosa Perilaku sudah melarang), sehingga angka win rate di narasi berpotensi berbeda dari kartu statistik.
+8. **Angka di prosa tidak diverifikasi kode.** Hanya field terstruktur (AATAS, Analisa manual) yang dicek; prosa Ringkasan dan `commentary` Analisa manual bisa memuat angka yang tidak tertelusur ke data mentah. `FORBIDDEN_PHRASES`/`OFF_TOPIC_TERMS` di Ringkasan hanya menghasilkan log dan `provider_log`, bukan penolakan atau regenerasi, jadi output yang melanggar prompt tetap tampil.
+9. **Batas panjang Ringkasan bertabrakan dengan tuntutan isi.** Target 5-9 kalimat sementara prompt mewajibkan gerbang tema, maksimal dua tema independen, format beat/miss kalender, dan penutup FX. Pemadatan berlebihan bisa membuang fakta penting; ini tension desain, bukan bug.
+
+**Cara baca untuk trader (tanpa perubahan kode).** Ringkasan = konteks makro berbasis headline, bukan sinyal arah. Analisa per Pair = rencana bersyarat dengan level yang dihitung/diverifikasi server, bukan perintah entry. CB bias = klasifikasi headline, bukan pengukuran kebijakan. Auto-entry/AATAS = eksperimen developer-only. Pre-Entry Check sudah mati.
+
+**Verifikasi.** Tidak ada perubahan kode atau prompt; `npm test` dijalankan penuh sebelum push untuk memastikan working tree bersama tetap hijau.
 
 ## Changelog Session 512 (2026-11-27) — Irama alert harga 30 detik dan berhenti total saat pasar tutup
 
