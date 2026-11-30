@@ -42,7 +42,11 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 - `api/market-digest.js` (fallback Gemini Ringkasan Berita): alias diganti `gemini-3.5-flash`.
 - `api/_news_translate.js` tidak disentuh: sudah memakai nama stabil (`gemini-3.5-flash-lite`/`gemini-3.1-flash-lite`).
 
-**Verifikasi.** `npm test` 1716/1716 hijau, termasuk asersi baru bahwa percobaan ke-2 memakai model fallback (Analisa Fundamental dan AI Coach). Verifikasi fungsional produksi setelah deploy dicatat di entri susulan bila panggilan live dijalankan; batasnya satu-dua panggilan saja karena kuota Gemini 20 request/hari dipakai bersama.
+**Verifikasi.** `npm test` 1716/1716 hijau, termasuk asersi baru bahwa percobaan ke-2 memakai model fallback (Analisa Fundamental dan AI Coach). Verifikasi fungsional produksi memakai dua panggilan live, sengaja dibatasi karena kuota Gemini 20 request/hari dipakai bersama:
+1. Setelah deploy model stabil, `?action=fundamental_analysis` membalas **HTTP 200** dalam 16 detik, tetapi jawaban berhenti di TENGAH KALIMAT setelah 536 karakter (`finish_reason=length`). Penyebab: Gemini 3.x menghitung token thinking ke batas output, dan trace thinking untuk prompt data 8 currency menghabiskan hampir seluruh 3500.
+2. `max_tokens` dinaikkan ke 8000 lalu deploy ulang. `?action=fundamental_analysis&force=true` (melewati cache) membalas **HTTP 200** dalam 17 detik dengan **5287 karakter**, 8 item ranking ter-parse, berakhir di section "PERLU DIWASPADAI" yang utuh. Cache sekarang berisi hasil lengkap.
+
+**Batas verifikasi.** AI Coach Jurnal dan fallback Gemini Ringkasan Berita hanya diuji lewat unit test, tidak dipanggil live (hemat kuota). Kalau keduanya nanti dipakai, yang perlu diawasi adalah pemotongan output di `max_tokens` masing-masing fitur dengan alasan yang sama (thinking ikut dihitung).
 
 **Catatan risiko yang tersisa.** Tidak ada fallback lintas-provider di fitur ini, jadi gangguan Gemini tetap berarti fitur mati. Menambah provider hanya jika user memutuskan mau membayar (DeepSeek) untuk fitur ini.
 
