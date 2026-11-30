@@ -24,6 +24,12 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## Riset Aktif
 
+### [2026-11-30] Kredit bank global sebagai konteks Risk Regime
+
+**Kaitan dengan aplikasi.** Risk Regime sudah memakai VIX, MOVE, dan spread obligasi korporasi AS berperingkat rendah (HY OAS, `BAMLH0A0HYM2`). `api/risk-regime.js` menganggap pelebaran HY OAS lebih dari 15 bps dalam dua hari sebagai alasan untuk `elevated` bila belum ada pemicu `risk_off`. Ringkasan Makro juga membaca nilai dan perubahan spread ini (`api/market-digest.js`). Studi BCU memberi mekanisme tambahan untuk membaca mengapa kredit global yang melonggar bisa mendukung mata uang negara berkembang. HY OAS mengukur tekanan kredit pasar AS. *Excess bond premium* dan kejutan pasokan kredit bank yang diidentifikasi oleh penulis punya definisi berbeda. Ambang 15 bps berasal dari aturan Daun Merah dan belum dikalibrasi oleh studi ini. Riwayat penetapannya ada di changelog 5 Oktober 2026. [Rujukan paper](daun_merah_referensi_riset.md#21-kredit-bank-global-dan-nilai-tukar-negara-berkembang)
+
+**Batas penerapan.** Panel studi memakai data kuartalan negara berkembang, termasuk Indonesia. Semesta FX utama Daun Merah berisi delapan mata uang mayor. Mengalihkan hasil rata-rata panel ke USD/IDR, EUR/USD, AUD/USD, atau waktu entry intraday membutuhkan bukti tersendiri. Kesimpulan untuk saat ini sebatas konteks makro. Pertanyaan riset terbuka adalah apakah ukuran kredit tambahan memberi informasi di luar VIX, MOVE, dan HY OAS yang sudah ada untuk pair dan horizon tertentu. Belum ada uji historis untuk pertanyaan itu.
+
 ### [2026-11-19] Pemindaian forex intraday: tunggu pullback untuk jual AUD/USD
 
 **Metode dan cakupan.** Snapshot produksi Daun Merah 08.58–09.04 WIB, horizon intraday London/New York. Bandingkan Kalender, Fundamental, Bias, Pandangan Bank, rilis NEWS dan Ringkasan, lalu saring semua 28 pair dari delapan mata uang mayor di Teknikal. Untuk kandidat teratas, cek candle selesai, konteks Analisa `prime-v3`, panel Eksekusi Prime, ATR, positioning, opsi, risiko, yield dan korelasi. Harga dari aplikasi dapat berbeda dari harga broker. [Daun Merah](https://financial-feed-app.vercel.app/)

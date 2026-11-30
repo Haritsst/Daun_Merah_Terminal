@@ -429,6 +429,14 @@ Pencarian metadata dilakukan langsung melalui Scopus API proyek: 145 hasil Trend
 
 **Implikasi untuk Dashboard:** literatur mendukung penelitian kondisi/momentum ekonomi relatif, ekspektasi kebijakan, point-in-time dan hierarki skor. Bukti positif bulanan/portfolio dan bukti negatif/heterogen event study harus dibaca bersama. Jangan mengubahnya menjadi klaim akurasi mingguan tinggi, mengimpor Sharpe atau bobot antarpaper, menyamakan return forwards (termasuk carry) dengan perubahan spot, atau memasukkan sinyal harga ke kolom fundamental tanpa label. Tetap satu ringkasan weekly dengan rincian sumber/horizon; formula kandidat perlu dibandingkan pada data/horizon proyek sebelum mengganti runtime.
 
+## 21. Kredit bank global dan nilai tukar negara berkembang
+
+| Paper | Tipe | Temuan inti |
+|---|---|---|
+| [Luis Rodrigo Arnabal, Santiago Camara & Cecilia Dassatti, *Global Banks’ Spillovers to Emerging Markets*](https://www.bcu.gub.uy/Estadisticas-e-Indicadores/Documentos%20de%20Trabajo/12.2025.pdf), Banco Central del Uruguay, Working Paper 012-2025, versi PDF tersedia online 17 Maret 2026 | Method/Constraint | Studi memisahkan kejutan penawaran kredit dari permintaan dengan reaksi saham bank AS di sekitar laporan laba dan pergerakan *excess bond premium* (§2.2). Untuk panel 18 negara berkembang pada 2002Q3–2019Q4, kejutan positif diikuti apresiasi awal mata uang lokal terhadap USD, penurunan spread obligasi negara berkembang, serta kenaikan pendanaan lintas batas dan kredit domestik (§3, Gambar 2–4). Indonesia tercakup selama 70 kuartal (Tabel 3). Bukti level bank dan perusahaan berasal dari Uruguay (§4). |
+
+**Implikasi untuk Daun Merah.** Berguna untuk menafsirkan kondisi kredit global. Hasil kurs berasal dari estimasi panel kuartalan dan tidak memberikan estimasi tersendiri untuk IDR, pair mayor, atau horizon intraday. Hubungan dengan indeks dolar luas pada Gambar 1 adalah korelasi deskriptif. Lihat [catatan riset penerapan](daun_merah_riset.md#2026-11-30-kredit-bank-global-sebagai-konteks-risk-regime).
+
 ## Cara pakai file ini
 
 Sebelum memulai riset/fitur makro baru di Daun Merah:
