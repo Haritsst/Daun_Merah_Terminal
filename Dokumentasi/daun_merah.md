@@ -11,12 +11,40 @@ FORMAT   : ## Changelog Session NNN (YYYY-MM-DD) — Judul   (sesi terbaru SELAL
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Last updated:** 2026-11-29 (Session 513 — Audit prompting semua fitur AI, read-only)
+> **Last updated:** 2026-11-30 (Session 515 — Analisa Fundamental HTTP 500: alias Gemini `-latest` diganti model stabil)
 > **Branch:** main — semua perubahan deployed ke production
 > **Working directory:** `c:\Users\sam\Documents\kerja\Daun_Merah`
 > **Struktur dokumentasi:** mulai dari [peta dokumentasi](README.md); semua file `daun_merah*.md` berada di folder ini (dipindah dari root). Referensi khusus: [daun_merah_ai.md](daun_merah_ai.md) (pemakaian AI: fitur, provider, limit, estimasi frekuensi) dan [daun_merah_vendor.md](daun_merah_vendor.md) (inventaris vendor/layanan eksternal).
 
 **Catatan riset S365:** evaluasi set lima pair AATAS menyimpulkan pair saat ini sudah cukup untuk fase asisten entry. Perluas pair hanya setelah outcome bersih per pair dan kualitas sumber harga cukup; rinciannya di `professional_llm_trader/riset.md` S365.
+
+## Changelog Session 515 (2026-11-30) — Analisa Fundamental HTTP 500: alias Gemini `-latest` diganti model stabil
+
+**Laporan user.** Tombol "Buat Analisis Fundamental" kadang menampilkan `Gagal: HTTP 500`.
+
+**Diagnosis (bukti live, bukan asumsi).** Reproduksi langsung ke produksi: `GET /api/admin?action=fundamental_analysis` membalas **HTTP 500** `{"error":"Gemini AI provider failed for fundamental_analysis"}` dalam 9,9 detik. Uji terisolasi ke Google dari mesin yang sama (metadata model memakai kunci yang sama, tanpa kuota generasi):
+
+| Target | Hasil |
+|---|---|
+| Alias `gemini-flash-latest` (native `generateContent`) | HANG, timeout 30 detik |
+| Alias `gemini-flash-latest` (OpenAI-compat, `max_tokens` 3500) | HANG, timeout 30 detik |
+| `gemini-3.8-flash` (generasi yang dituju alias sekarang) | HTTP 503 `UNAVAILABLE` "currently experiencing high demand" |
+| `gemini-3.7-flash` | HANG, timeout 28 detik |
+| `gemini-3.5-flash` | HTTP 200, 1,8–1,9 detik (dua kali) |
+| `gemini-3.6-flash` | HTTP 200, 2,1 detik |
+| `gemini-3.1-flash-lite` | HTTP 200, 1,8 detik |
+
+**Akar masalah.** Handler memakai alias bergerak `gemini-flash-latest` (hot-swap di sisi Google). Alias itu sudah bergeser ke generasi terbaru yang saat ini kelebihan beban, jadi setiap percobaan berakhir timeout 22 detik atau 503. Retry dirancang mengulang model yang SAMA, sehingga percobaan kedua gagal dengan penyebab identik lalu handler membalas 500. Ini risiko yang sudah dicatat di riset sendiri (aplikasi produksi sebaiknya memakai model stable spesifik), bukan bug logika handler.
+
+**Perbaikan.** Model stabil eksplisit menggantikan alias, dan percobaan kedua pindah model alih-alih mengulang model yang sedang penuh:
+- `api/admin.js` (`fundamental_analysis`): `gemini-3.5-flash` primary, `gemini-3.6-flash` fallback percobaan ke-2; log menyertakan nama model.
+- `api/journal.js` (AI Coach Jurnal): pola sama (`gemini-3.5-flash` → `gemini-3.6-flash`). Alias yang sama membuat fitur ini juga gagal total hari ini.
+- `api/market-digest.js` (fallback Gemini Ringkasan Berita): alias diganti `gemini-3.5-flash`.
+- `api/_news_translate.js` tidak disentuh: sudah memakai nama stabil (`gemini-3.5-flash-lite`/`gemini-3.1-flash-lite`).
+
+**Verifikasi.** `npm test` 1716/1716 hijau, termasuk asersi baru bahwa percobaan ke-2 memakai model fallback (Analisa Fundamental dan AI Coach). Verifikasi fungsional produksi setelah deploy dicatat di entri susulan bila panggilan live dijalankan; batasnya satu-dua panggilan saja karena kuota Gemini 20 request/hari dipakai bersama.
+
+**Catatan risiko yang tersisa.** Tidak ada fallback lintas-provider di fitur ini, jadi gangguan Gemini tetap berarti fitur mati. Menambah provider hanya jika user memutuskan mau membayar (DeepSeek) untuk fitur ini.
 
 ## Changelog Session 514 (2026-11-29) — Telaah usulan tindak lanjut audit Ringkasan S513
 

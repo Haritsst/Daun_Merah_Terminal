@@ -88,10 +88,11 @@ const FF_NEXT_WEEK = 'https://nfs.faireconomy.media/ff_calendar_nextweek.xml';
 // tercepat free tier (10 RPM/1.500 RPD per project, ai.google.dev/gemini-api/docs/rate-limits).
 const GEMINI_URL   = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 // gemini-2.5-flash dites live (2026-07-18) → HTTP 404, generasi model sudah bergeser ke
-// Gemini 3.x per riset ulang saat itu juga. Pakai alias resmi Google -latest (hot-swap
-// otomatis ke rilis stabil terbaru, ai.google.dev/gemini-api/docs/models) supaya tidak
-// basi lagi kalau Google merilis versi baru — sekarang resolve ke gemini-3.5-flash.
-const GEMINI_MODEL = 'gemini-flash-latest';
+// Gemini 3.x per riset ulang saat itu juga. Alias -latest DIPENSIUNKAN 2026-11-30: alias
+// itu bergeser ke gemini-3.8-flash yang sedang kelebihan beban (hang >30 detik / 503),
+// jadi model stabil eksplisit dipakai (gemini-3.5-flash terverifikasi ~1,8 detik).
+// Alasan lengkap: GEMINI_MODEL_FUND di api/admin.js.
+const GEMINI_MODEL = 'gemini-3.5-flash';
 // Circuit key SENGAJA khusus fitur ini (2026-08-25, sebelumnya 'ai:gemini' dipakai
 // bersama journal.js & admin.js) — Ringkasan Berita jauh lebih sering panggil Gemini
 // (cron 3x/hari + ~15-20 klik manual/hari, threshold trip cuma 2 kegagalan) daripada

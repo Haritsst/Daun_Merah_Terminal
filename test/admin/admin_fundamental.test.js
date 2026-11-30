@@ -60,7 +60,7 @@ function fakeReqRes() {
 
 const handler = require('../../api/admin.js');
 
-test('fundamental_analysis: Gemini sukses — 1 fetch call, model gemini-flash-latest', async () => {
+test('fundamental_analysis: Gemini sukses — 1 fetch call, model stabil gemini-3.5-flash', async () => {
   await withEnv({ GEMINI_API_KEY: 'sk-gm' }, async () => {
     const calls = [];
     const { req, res } = fakeReqRes();
@@ -74,7 +74,7 @@ test('fundamental_analysis: Gemini sukses — 1 fetch call, model gemini-flash-l
     assert.strictEqual(res.body.analysis, 'ranking gemini');
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(calls[0].url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
-    assert.strictEqual(calls[0].body.model, 'gemini-flash-latest');
+    assert.strictEqual(calls[0].body.model, 'gemini-3.5-flash');
     assert.strictEqual(calls[0].body.reasoning_effort, 'low');
   });
 });
@@ -107,21 +107,24 @@ test('fundamental_analysis: Gemini (retry 1x) semua gagal -> 500', async () => {
 // ulang identik langsung sukses). Retry 1x di primary (Gemini, sejak 2026-08-12
 // satu-satunya provider lagi — lihat daun_merah_vendor.md) supaya satu blip tidak
 // langsung jatuh ke gagal total.
-test('fundamental_analysis: Gemini percobaan 1 gagal (503), percobaan 2 sukses -> 200', async () => {
+test('fundamental_analysis: Gemini percobaan 1 gagal (503), percobaan 2 pindah model fallback -> 200', async () => {
   await withEnv({ GEMINI_API_KEY: 'sk-gm' }, async () => {
     const calls = [];
     const { req, res } = fakeReqRes();
     await withFetch(async (url, opts) => {
-      calls.push(url);
+      calls.push({ url, body: JSON.parse(opts.body) });
       if (calls.length === 1) return errResponse(503);
       return okResponse('ranking gemini retry');
     }, async () => {
       await handler(req, res);
     });
     assert.strictEqual(calls.length, 2);
-    assert.ok(calls.every(u => u.includes('generativelanguage.googleapis.com')));
+    assert.ok(calls.every(c => c.url.includes('generativelanguage.googleapis.com')));
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body.analysis, 'ranking gemini retry');
+    // 2026-11-30: percobaan 2 WAJIB pindah model, bukan retry model yang sedang penuh.
+    assert.strictEqual(calls[0].body.model, 'gemini-3.5-flash');
+    assert.strictEqual(calls[1].body.model, 'gemini-3.6-flash');
   });
 });
 

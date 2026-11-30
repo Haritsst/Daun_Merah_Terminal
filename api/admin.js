@@ -1814,7 +1814,17 @@ async function fundamentalRefreshHandler(req, res) {
 // masih berlaku) DAN riwayat tes live proyek ini sendiri gagal teknis (Plan N,
 // session 145-147) — lihat KEPUTUSAN GATE AWAL di daun_merah_riset.md.
 const GEMINI_URL_FUND   = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-const GEMINI_MODEL_FUND = 'gemini-flash-latest';
+// Model STABIL eksplisit, BUKAN alias `-latest` (2026-11-30). Bukti live saat user
+// melaporkan HTTP 500 intermiten: alias `gemini-flash-latest` sudah bergeser ke
+// generasi terbaru (gemini-3.8-flash) yang sedang kelebihan beban — permintaan
+// sepele pun HANG >30 detik di endpoint native MAUPUN OpenAI-compat, dan model
+// 3.8-flash langsung balas 503 "high demand". Kedua percobaan handler habis di
+// timeout 22s / 503 -> HTTP 500 ke user. Model stabil yang sama-sama sehat saat
+// diuji: gemini-3.5-flash dan gemini-3.6-flash (masing-masing ~1,8-2,1 detik).
+// Ini juga rekomendasi riset sendiri (daun_merah_riset.md: aplikasi produksi
+// sebaiknya memakai model stable yang spesifik, bukan alias yang di-hot-swap).
+const GEMINI_MODEL_FUND          = 'gemini-3.5-flash';
+const GEMINI_MODEL_FUND_FALLBACK = 'gemini-3.6-flash';
 // Circuit key SENGAJA khusus fitur ini (2026-08-25, sebelumnya 'ai:gemini' dipakai
 // bersama market-digest.js & journal.js) — lihat penjelasan lengkap di CB_GEMINI
 // market-digest.js & daun_merah.md Session 328.
@@ -2224,16 +2234,19 @@ PERLU DIWASPADAI:
   // jeda kena 503 "high demand" identik berturut-turut — kemungkinan overload belum
   // sempat reda. Timeout per percobaan dikecilkan 25s->22s supaya 2 percobaan + jeda
   // (22+22+2=46s) tetap muat aman di bawah maxDuration 60s & AbortSignal client 55s.
+  // Percobaan 2 pindah ke MODEL fallback (2026-11-30): retry ke model yang SAMA tidak
+  // menolong kalau penyebabnya kapasitas model itu sendiri (persis insiden ini).
   const GEMINI_KEY = process.env.GEMINI_API_KEY;
   if (GEMINI_KEY && await cb.canCall(CB_GEMINI_ADMIN)) {
     for (let attempt = 1; attempt <= 2 && !analysis; attempt++) {
+      const model = attempt === 1 ? GEMINI_MODEL_FUND : GEMINI_MODEL_FUND_FALLBACK;
       try {
         if (!await allowAiCall('gemini')) throw new Error('AI daily budget exceeded');
         if (attempt === 2) await new Promise(r => setTimeout(r, 2000));
         const r = await fetch(GEMINI_URL_FUND, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GEMINI_KEY}` },
-          body: JSON.stringify({ model: GEMINI_MODEL_FUND, messages: fundMessages, max_tokens: 3500, temperature: 0.3, reasoning_effort: 'low' }),
+          body: JSON.stringify({ model, messages: fundMessages, max_tokens: 3500, temperature: 0.3, reasoning_effort: 'low' }),
           signal: AbortSignal.timeout(22000),
         });
         if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e?.error?.message || `HTTP ${r.status}`); }
@@ -2243,7 +2256,7 @@ PERLU DIWASPADAI:
         if (data?.choices?.[0]?.finish_reason === 'length') console.warn('fundamental_analysis: Gemini output truncated (finish_reason=length) — pertimbangkan naikkan max_tokens lagi');
         analysis = _stripMarkdown(txt);
         await cb.onSuccess(CB_GEMINI_ADMIN);
-        console.log(`fundamental_analysis: Gemini OK (attempt ${attempt})`);
+        console.log(`fundamental_analysis: Gemini OK (attempt ${attempt}, model=${model})`);
       } catch(e) {
         console.warn(`fundamental_analysis Gemini failed (attempt ${attempt}):`, e.message);
       }

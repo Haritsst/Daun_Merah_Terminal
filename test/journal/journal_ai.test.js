@@ -51,7 +51,7 @@ function errResponse(status) {
 delete require.cache[require.resolve('../../api/journal.js')];
 const { _aiCall: aiCall } = require('../../api/journal.js');
 
-test('aiCall: Gemini sukses — 1 fetch call, gemini-flash-latest, reasoning_effort low', async () => {
+test('aiCall: Gemini sukses — 1 fetch call, model stabil gemini-3.5-flash, reasoning_effort low', async () => {
   await withEnv({ GEMINI_API_KEY: 'sk-gm' }, async () => {
     const calls = [];
     await withFetch(async (url, opts) => {
@@ -63,7 +63,7 @@ test('aiCall: Gemini sukses — 1 fetch call, gemini-flash-latest, reasoning_eff
     });
     assert.strictEqual(calls.length, 1);
     assert.ok(calls[0].url.includes('generativelanguage.googleapis.com'));
-    assert.strictEqual(calls[0].body.model, 'gemini-flash-latest');
+    assert.strictEqual(calls[0].body.model, 'gemini-3.5-flash');
     assert.strictEqual(calls[0].body.reasoning_effort, 'low');
   });
 });
@@ -79,14 +79,18 @@ test('aiCall: Gemini gagal -> melempar error dengan pesan asli (bukan generik "G
 test('aiCall: Gemini gagal di percobaan 1, sukses di percobaan 2 -> retry menyelamatkan (2026-08-25 fix)', async () => {
   await withEnv({ GEMINI_API_KEY: 'sk-gm' }, async () => {
     let calls = 0;
-    await withFetch(async () => {
+    const models = [];
+    await withFetch(async (url, opts) => {
       calls++;
+      models.push(JSON.parse(opts.body).model);
       return calls === 1 ? errResponse(503) : okResponse('hasil percobaan kedua');
     }, async () => {
       const out = await aiCall([{ role: 'user', content: 'hi' }], 500);
       assert.strictEqual(out, 'hasil percobaan kedua');
     });
     assert.strictEqual(calls, 2, 'harus retry tepat 1x (total 2 fetch call), bukan langsung menyerah di percobaan pertama');
+    // 2026-11-30: percobaan 2 pindah model fallback (alias -latest sudah tidak dipakai).
+    assert.deepStrictEqual(models, ['gemini-3.5-flash', 'gemini-3.6-flash']);
   });
 });
 

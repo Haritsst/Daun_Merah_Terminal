@@ -52,7 +52,12 @@ function sanitizeChecklistSnapshot(snap) {
 // gemini-3.5-flash; lolos gate ToS produksi daun_merah_riset.md S183; budget guard
 // 'gemini' sudah ada di _ai_guard.js).
 const GEMINI_URL   = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-const GEMINI_MODEL = 'gemini-flash-latest';
+// Model STABIL eksplisit, BUKAN alias `-latest` (2026-11-30, alasan sama dengan
+// GEMINI_MODEL_FUND di admin.js): alias `gemini-flash-latest` sudah bergeser ke
+// gemini-3.8-flash yang sedang kelebihan beban — hang >30 detik / 503, jadi AI Coach
+// ikut gagal total. gemini-3.5-flash dan gemini-3.6-flash terverifikasi sehat (~2 dtk).
+const GEMINI_MODEL          = 'gemini-3.5-flash';
+const GEMINI_MODEL_FALLBACK = 'gemini-3.6-flash';
 // Circuit key SENGAJA khusus fitur ini (2026-08-25, sebelumnya 'ai:gemini' dipakai
 // bersama market-digest.js & admin.js) — lihat penjelasan lengkap di CB_GEMINI
 // market-digest.js & daun_merah.md Session 328. Root cause bug user-facing: pesan
@@ -103,9 +108,12 @@ async function aiCall(messages, maxTokens = 1000) {
   if (await cb.canCall(CB_GEMINI)) {
     let lastErr = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
+      // Percobaan 2 pindah MODEL (2026-11-30): retry ke model yang sama tidak menolong
+      // kalau penyebabnya kapasitas model itu sendiri.
+      const model = attempt === 1 ? GEMINI_MODEL : GEMINI_MODEL_FALLBACK;
       try {
         if (!await allowAiCall('gemini')) throw new Error('AI daily budget exceeded');
-        const txt = await callProvider(GEMINI_URL, GEMINI_KEY, GEMINI_MODEL, messages, maxTokens, 0.4, 20000, { reasoning_effort: 'low' });
+        const txt = await callProvider(GEMINI_URL, GEMINI_KEY, model, messages, maxTokens, 0.4, 20000, { reasoning_effort: 'low' });
         await cb.onSuccess(CB_GEMINI);
         return txt;
       } catch(e) {
