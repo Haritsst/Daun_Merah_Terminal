@@ -2099,56 +2099,22 @@ const FUND_PROMPT_CORE_KEYS = new Set([
   'Trade Balance', 'Current Account',
 ]);
 
-// Return array [key, value] terpilih (maks FUND_PROMPT_MAX_ROWS), urut: indikator inti
-// dulu, lalu yang paling baru. Fungsi murni — dipakai handler dan unit test.
+// Return array [key, value] terpilih. Aturannya: SEMUA indikator inti yang ada selalu
+// ikut (tidak boleh terpotong — verifikasi live 2026-11-30 menunjukkan cap 20 sempat
+// membuang 21 indikator inti USD termasuk Fed Rate/CPI/NFP), lalu pelengkap (indikator
+// non-inti) diisi yang paling baru sampai total menyentuh FUND_PROMPT_MAX_ROWS. Urutan
+// keluaran: inti dulu (paling baru duluan), lalu pelengkap. Fungsi murni.
 function _selectFundPromptRows(data, nowMs = Date.now()) {
   const entries = Object.entries(data || {}).filter(([k]) => !FUND_PROMPT_SKIP_RE.test(k));
-  const rank = ([k, v]) => {
+  const ageOf = ([, v]) => {
     const age = _fundAgeDays(v && v.date, nowMs);
-    return { core: FUND_PROMPT_CORE_KEYS.has(k) ? 0 : 1, age: age === null ? Number.MAX_SAFE_INTEGER : age };
+    return age === null ? Number.MAX_SAFE_INTEGER : age;
   };
-  return entries
-    .sort((a, b) => {
-      const ra = rank(a), rb = rank(b);
-      if (ra.core !== rb.core) return ra.core - rb.core;
-      if (ra.age !== rb.age) return ra.age - rb.age;
-      return a[0].localeCompare(b[0]);
-    })
-    .slice(0, FUND_PROMPT_MAX_ROWS);
-}
-
-// ── Matriks fundamental per pair (audit 2026-11-30, permintaan user: "identifikasi
-// kinerja fundamental masing-masing pair secara lengkap") ─────────────────────
-// Prompt lama hanya meminta 3 pair terbaik (SETUP FUNDAMENTAL PALING SEARAH), jadi 25
-// dari 28 pair tidak pernah terlihat. Blok ini dihitung DI KODE dari ranking 8 currency
-// yang sudah di-generate (bukan minta AI menghitung 28 pasangan sendiri — rawan tidak
-// konsisten), jadi 28 pair selalu tercakup tanpa AI call tambahan. Urutan pair ikut
-// konvensi pasar (EUR/GBP/AUD/NZD/USD/CAD/CHF/JPY sebagai base lebih dulu).
-const FUND_PAIR_BASE_ORDER = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
-function _formatFundPairMatrix(rankingOrder) {
-  if (!Array.isArray(rankingOrder) || rankingOrder.length !== 8) return null;
-  const pos = {};
-  rankingOrder.forEach((cur, i) => { pos[cur] = i + 1; });
-  const rows = [];
-  for (let i = 0; i < FUND_PAIR_BASE_ORDER.length; i++) {
-    for (let j = i + 1; j < FUND_PAIR_BASE_ORDER.length; j++) {
-      const base = FUND_PAIR_BASE_ORDER[i], quote = FUND_PAIR_BASE_ORDER[j];
-      if (!pos[base] || !pos[quote]) continue;
-      const gap = Math.abs(pos[base] - pos[quote]);
-      rows.push({
-        label: `${base}/${quote}`, base, quote, gap,
-        basePos: pos[base], quotePos: pos[quote],
-        stronger: pos[base] < pos[quote] ? base : quote,
-      });
-    }
-  }
-  if (rows.length === 0) return null;
-  // Paling tegas dulu (selisih peringkat terbesar), lalu urutan abjad pair.
-  rows.sort((a, b) => (b.gap - a.gap) || a.label.localeCompare(b.label));
-  const lines = rows.map((r, i) =>
-    `${i + 1}. ${r.label} — ${r.base} #${r.basePos} vs ${r.quote} #${r.quotePos}: condong ${r.stronger}${r.gap <= 1 ? ' (tipis, selisih 1 peringkat)' : ` (selisih ${r.gap} peringkat)`}`
-  );
-  return `KINERJA FUNDAMENTAL PER PAIR:\n(28 pair, dihitung kode dari ranking di atas; selisih = jarak peringkat, makin besar makin tegas)\n${lines.join('\n')}`;
+  const byAge = (a, b) => (ageOf(a) - ageOf(b)) || a[0].localeCompare(b[0]);
+  const core = entries.filter(([k]) => FUND_PROMPT_CORE_KEYS.has(k)).sort(byAge);
+  const rest = entries.filter(([k]) => !FUND_PROMPT_CORE_KEYS.has(k)).sort(byAge);
+  const fill = Math.max(0, FUND_PROMPT_MAX_ROWS - core.length);
+  return [...core, ...rest.slice(0, fill)];
 }
 
 // Backstop terhadap Gemini yang tetap menulis markdown (**tebal**, *miring*, ### header,
@@ -2374,10 +2340,6 @@ PERLU DIWASPADAI:
   // lihat atas). Fail-open total: parse gagal / belum ada cache lama -> analysis tetap
   // dikirim apa adanya tanpa blok delta, bukan error.
   const rankingOrder = _parseFundRankingOrder(analysis);
-  // Matriks 28 pair (2026-11-30) — deterministik dari ranking, selalu ditempel kalau
-  // ranking berhasil di-parse. Fail-open: ranking tidak terbaca -> blok dilewati.
-  const pairBlock = _formatFundPairMatrix(rankingOrder);
-  if (pairBlock) analysis = `${analysis}\n\n${pairBlock}`;
   if (rankingOrder && previousObj && Array.isArray(previousObj.ranking) && previousObj.generated_at) {
     const hoursAgo = Math.max(1, Math.round((Date.now() - new Date(previousObj.generated_at).getTime()) / 3600000));
     const deltaBlock = _formatFundRankingDelta(previousObj.ranking, rankingOrder, `~${hoursAgo} jam lalu`);
@@ -10282,7 +10244,6 @@ module.exports._fundAgeDays = _fundAgeDays;
 module.exports._fundSeedAgeDays = _fundSeedAgeDays;
 module.exports._formatFundDataLine = _formatFundDataLine;
 module.exports._selectFundPromptRows = _selectFundPromptRows;
-module.exports._formatFundPairMatrix = _formatFundPairMatrix;
 module.exports._stripMarkdown = _stripMarkdown;
 module.exports._parseFundRankingOrder = _parseFundRankingOrder;
 module.exports._formatFundRankingDelta = _formatFundRankingDelta;

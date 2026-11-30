@@ -170,9 +170,6 @@ test('fundamental_analysis: cache lama ada ranking -> delta ditempel ke analysis
       assert.match(res.body.analysis, /USD turun ke #2 \(dari #1\)/);
       assert.deepStrictEqual(res.body.ranking, ['AUD', 'USD', 'GBP', 'JPY', 'CAD', 'EUR', 'NZD', 'CHF']);
       assert.deepStrictEqual(setBody.ranking, ['AUD', 'USD', 'GBP', 'JPY', 'CAD', 'EUR', 'NZD', 'CHF']);
-      // Matriks 28 pair ditempel sebelum blok pergerakan ranking (2026-11-30).
-      assert.match(res.body.analysis, /KINERJA FUNDAMENTAL PER PAIR:/);
-      assert.ok(res.body.analysis.indexOf('KINERJA FUNDAMENTAL PER PAIR:') < res.body.analysis.indexOf('PERGERAKAN RANKING VS UPDATE SEBELUMNYA'));
     });
   } finally {
     for (const k of Object.keys(prevEnv)) { if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k]; }
@@ -322,7 +319,7 @@ test('_formatFundDataLine: date valid (bukan seed) menang atas seeded_at (age ri
 });
 
 // ── Audit prompt 2026-11-30: seleksi baris data + matriks 28 pair ─────────────
-const { _selectFundPromptRows, _formatFundPairMatrix } = require('../../api/admin.js');
+const { _selectFundPromptRows } = require('../../api/admin.js');
 
 test('_selectFundPromptRows: baris lelang obligasi/teknis dibuang', () => {
   const rows = _selectFundPromptRows({
@@ -343,10 +340,36 @@ test('_selectFundPromptRows: indikator inti didahulukan meski lebih tua dari ril
   assert.deepStrictEqual(rows.map(r => r[0]), ['CPI YoY', 'Redbook Yoy']);
 });
 
-test('_selectFundPromptRows: maksimal 20 baris per currency (bukan semua field)', () => {
+test('_selectFundPromptRows: indikator non-inti dibatasi 20 baris (bukan semua field)', () => {
   const data = {};
   for (let i = 0; i < 40; i++) data[`Minor ${String(i).padStart(2, '0')}`] = { actual: '1', period: 'Jul', date: '2026-07-19' };
   assert.strictEqual(_selectFundPromptRows(data, NOW_MS).length, 20);
+});
+
+// Regresi nyata 2026-11-30: cap 20 yang berlaku untuk SEMUA baris membuang 21 indikator
+// USD yang justru paling penting (Fed Rate, CPI, NFP, ISM, Core PCE). Inti wajib utuh.
+test('_selectFundPromptRows: SEMUA indikator inti masuk walau jumlahnya melebihi 20', () => {
+  const coreKeys = ['Fed Rate', 'CPI YoY', 'CPI MoM', 'Core CPI MoM', 'Core PCE', 'PPI MoM', 'NFP',
+    'Unemployment Rate', 'Jobless Claims', 'GDP QoQ', 'ISM Manufacturing', 'ISM Services',
+    'Retail Sales MoM', 'Wage Growth', 'Trade Balance', 'Current Account', 'Employment Change',
+    'Manufacturing PMI', 'Services PMI', 'Industrial Production', 'IFO Business', 'ZEW Sentiment',
+    'KOF Barometer', 'Tankan Mfg Index', 'NAB Business Conf'];
+  const data = {};
+  coreKeys.forEach((k, i) => { data[k] = { actual: '1', period: 'Jul', date: '2026-07-01' }; });
+  for (let i = 0; i < 30; i++) data[`Minor ${String(i).padStart(2, '0')}`] = { actual: '1', period: 'Jul', date: '2026-07-19' };
+  const rows = _selectFundPromptRows(data, NOW_MS).map(r => r[0]);
+  assert.strictEqual(rows.length, coreKeys.length, 'inti utuh, tanpa pelengkap karena sudah lebih dari 20');
+  coreKeys.forEach(k => assert.ok(rows.includes(k), `${k} wajib masuk`));
+});
+
+test('_selectFundPromptRows: pelengkap diisi paling baru dulu sampai total 20', () => {
+  const data = {
+    'Fed Rate': { actual: '3.75%', period: 'Jul 2026', date: '2026-04-01' },
+    'Minor A': { actual: '1', period: 'Jul 2026', date: '2026-07-19' },
+    'Minor B': { actual: '1', period: 'Jul 2026', date: '2026-07-18' },
+  };
+  const rows = _selectFundPromptRows(data, NOW_MS).map(r => r[0]);
+  assert.deepStrictEqual(rows, ['Fed Rate', 'Minor A', 'Minor B']);
 });
 
 test('_selectFundPromptRows: objek kosong/null -> array kosong, tidak crash', () => {
@@ -354,26 +377,7 @@ test('_selectFundPromptRows: objek kosong/null -> array kosong, tidak crash', ()
   assert.deepStrictEqual(_selectFundPromptRows(null, NOW_MS), []);
 });
 
-const RANK_ORDER_PAIR = ['USD', 'GBP', 'NZD', 'JPY', 'CAD', 'AUD', 'CHF', 'EUR'];
-
-test('_formatFundPairMatrix: 28 pair lengkap, arah condong ikut ranking', () => {
-  const block = _formatFundPairMatrix(RANK_ORDER_PAIR);
-  const lines = block.split('\n').filter(l => /^\d+\. /.test(l));
-  assert.strictEqual(lines.length, 28);
-  assert.match(block, /^KINERJA FUNDAMENTAL PER PAIR:/);
-  // Selisih terbesar (7 peringkat) tampil paling atas: EUR #8 vs USD #1 -> condong USD.
-  assert.strictEqual(lines[0], '1. EUR/USD — EUR #8 vs USD #1: condong USD (selisih 7 peringkat)');
-  assert.match(block, /AUD\/NZD — AUD #6 vs NZD #3: condong NZD \(selisih 3 peringkat\)/);
-  // Pasangan berdekatan ditandai tipis supaya tidak dibaca sebagai sinyal tegas.
-  assert.match(block, /GBP\/NZD — GBP #2 vs NZD #3: condong GBP \(tipis, selisih 1 peringkat\)/);
-});
-
-test('_formatFundPairMatrix: ranking tidak lengkap/null -> null (fail-open)', () => {
-  assert.strictEqual(_formatFundPairMatrix(null), null);
-  assert.strictEqual(_formatFundPairMatrix(['USD', 'EUR']), null);
-});
-
-test('fundamental_analysis: prompt tanpa baris lelang, baris per currency dibatasi, matriks pair ditempel', async () => {
+test('fundamental_analysis: prompt tanpa baris lelang dan baris per currency dibatasi', async () => {
   const REDIS_URL = 'https://fake-redis-audit.example.com';
   const usd = {};
   for (let i = 0; i < 30; i++) usd[`Minor ${String(i).padStart(2, '0')}`] = { actual: '1', period: 'Jul 2026', date: '2026-07-18' };
