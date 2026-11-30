@@ -11,12 +11,34 @@ FORMAT   : ## Changelog Session NNN (YYYY-MM-DD) — Judul   (sesi terbaru SELAL
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Last updated:** 2026-11-30 (Session 516 — audit prompt Analisa Fundamental: data dipangkas tanpa membuang indikator inti)
+> **Last updated:** 2026-11-30 (Session 517 — format masukan level harga: satu parser untuk koma/titik, pratinjau pembulatan, kolom Sizing ikut)
 > **Branch:** main — semua perubahan deployed ke production
 > **Working directory:** `c:\Users\sam\Documents\kerja\Daun_Merah`
 > **Struktur dokumentasi:** mulai dari [peta dokumentasi](README.md); semua file `daun_merah*.md` berada di folder ini (dipindah dari root). Referensi khusus: [daun_merah_ai.md](daun_merah_ai.md) (pemakaian AI: fitur, provider, limit, estimasi frekuensi) dan [daun_merah_vendor.md](daun_merah_vendor.md) (inventaris vendor/layanan eksternal).
 
 **Catatan riset S365:** evaluasi set lima pair AATAS menyimpulkan pair saat ini sudah cukup untuk fase asisten entry. Perluas pair hanya setelah outcome bersih per pair dan kualitas sumber harga cukup; rinciannya di `professional_llm_trader/riset.md` S365.
+
+## Changelog Session 517 (2026-11-30) — Format masukan level harga: satu parser untuk alert TEK dan Sizing
+
+**Permintaan user.** Arahan format pengisian level harga: ada yang mengetik koma, ada yang titik, dan pertanyaan eksplisit soal presisi (harga asli EUR/USD 1.09016 tapi yang ditulis user 1.09). Permintaan kedua soal workflow OCR berita bergambar **secara eksplisit ditunda user** dan diparkir di `daun_merah_progress.md`, bukan dikerjakan di sesi ini.
+
+**Masalah di kode sebelumnya.** `submitTekAlert` hanya menjalankan `replace(',', '.')` pada koma **pertama**, jadi `1.090,16` dan `1,090.16` berubah menjadi `1.090.16` dan gagal sebagai NaN, sedangkan kolom Entry/SL/TP Sizing masih `type="number"` sehingga koma di perangkat ber-locale Indonesia bisa terbaca `1,09016` → `1`, salah baca senyap yang langsung merusak lot. Tidak ada satu pun jalur yang memberi tahu user angka mana yang benar-benar disimpan, padahal backend membulatkan ke desimal instrumen (FX 5, JPY 3, XAU 2).
+
+**Aturan format yang dipakai (`parsePriceInput` di `index.html`).**
+
+| Masukan | Hasil | Alasan |
+|---|---|---|
+| `1.09016` / `1,09016` | 1.09016 | satu jenis pemisah = desimal (tidak menebak ribuan untuk harga di bawah 10) |
+| `1.090,16` / `1,090.16` | 1090.16 | dua jenis pemisah: yang terakhir desimal, sisanya ribuan |
+| `1.090.160,25` | 1090160.25 | pemisah berulang dengan grup 3 digit = ribuan |
+| `1 090,16`, `1'090.16`, NBSP | 1090.16 | spasi/apostrof/NBSP dibuang sebagai pemisah ribuan |
+| `1,2,3` / `1.2.3` / `abc` / `-1.09` / `0` | ditolak + pesan | pola tidak dikenali tidak boleh jadi 0 atau NaN |
+
+Presisi: masukan lebih panjang dari desimal instrumen tetap diterima tetapi **ditandai** `rounded` (contoh `1.090166` → 1.09017). Jawaban untuk pertanyaan user: `1.09` disimpan sebagai `1.09000`, yaitu 1,6 pip dari `1.09016`; untuk level sentuh biasanya cukup, tetapi kalau maksudnya presisi, tulis `1.0902` atau `1.09016` penuh. Angka yang disimpan sekarang selalu terlihat sebelum tombol ditekan.
+
+**Perubahan.** `index.html`: helper `parsePriceInput` (murni, dipakai bersama), `tekAlertCurrentPrice` (baca `tekTaCache`, tanpa fetch baru), `updateTekAlertHint` (pratinjau di bawah kolom harga: angka tersimpan, catatan pembulatan, dan peringatan bila level lebih dari 5% dari harga live — salah ketik seperti `10.9` untuk EUR/USD), `tekAlertDecimals` kini menormalkan `EUR/USD` maupun `EURUSD`, `submitTekAlert` memakai parser dan menampilkan level tersimpan di pesan sukses, kolom Entry/SL/TP Sizing diubah ke `type="text" inputmode="decimal"` dengan `szReadPriceInput` sehingga `szAutoComputePips` dan `calcSizing` membaca lewat parser yang sama. `APP_VERSION` HTML/SW lockstep `2026.11.30.1`.
+
+**Verifikasi.** `npm test` 1731/1731 hijau, termasuk `test/frontend/price_input_format.test.js` (8 test baru: desimal per instrumen, pemisah tunggal/ganda/ribuan, penanda pembulatan, penolakan masukan tidak valid, dan pengunci bahwa alert serta Sizing memakai parser yang sama). Tampilan belum diuji klik-per-klik; yang diperiksa adalah perilaku parser dan pemasangan di HTML.
 
 ## Changelog Session 516 (2026-11-30) — Audit prompt Analisa Fundamental: data dipangkas tanpa membuang indikator inti
 

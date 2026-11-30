@@ -2631,6 +2631,9 @@ body.light-theme .cal-date-input { color-scheme: light; }
 .tek-alert-btn:disabled { opacity: .45; cursor: default; }
 .tek-alert-msg { font: 10px 'DM Mono',monospace; color: var(--muted); flex: 1 1 100%; }
 .tek-alert-msg.error { color: var(--red); }
+.tek-alert-hint { font: 10px 'DM Mono',monospace; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.tek-alert-hint.warn { color: var(--yellow); }
+.tek-alert-hint.error { color: var(--red); }
 .tek-alert-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .tek-alert-chip {
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 12px;
@@ -4087,9 +4090,9 @@ body:not(.light-theme) .ringkasan-gen-btn {
         </div>
         <div id="szStopPipsRow"><label>Stop Distance (pips)<input type="number" id="szStop" value="20" min="1"></label></div>
         <div id="szStopPriceRow" style="display:none">
-          <label>Entry Price<input type="number" id="szEntryPrice" value="" step="0.00001" oninput="szAutoComputePips()"></label>
-          <label style="margin-top:6px">SL Price<input type="number" id="szSLPrice" value="" step="0.00001" oninput="szAutoComputePips()"></label>
-          <label style="margin-top:6px">TP Price<input type="number" id="szTPPrice" value="" step="0.00001" oninput="szAutoComputePips()"></label>
+          <label>Entry Price<input type="text" inputmode="decimal" id="szEntryPrice" value="" placeholder="mis. 1.09016" oninput="szAutoComputePips()"></label>
+          <label style="margin-top:6px">SL Price<input type="text" inputmode="decimal" id="szSLPrice" value="" placeholder="mis. 1.08500" oninput="szAutoComputePips()"></label>
+          <label style="margin-top:6px">TP Price<input type="text" inputmode="decimal" id="szTPPrice" value="" placeholder="mis. 1.10000" oninput="szAutoComputePips()"></label>
           <div id="szAutoStopInfo" style="font-size:9px;color:var(--yellow);font-family:'DM Mono',monospace;margin-top:4px"></div>
           <div id="szComputedRRInfo" style="font-size:10px;color:var(--green);font-family:'DM Mono',monospace;margin-top:4px"></div>
         </div>
@@ -4576,7 +4579,7 @@ body:not(.light-theme) .ringkasan-gen-btn {
   </div>
   <div id="tekAlertBar" class="tek-alert-bar">
     <div class="tek-alert-row">
-      <input id="tekAlertPrice" class="tek-alert-input" type="text" inputmode="decimal" placeholder="Level harga" autocomplete="off">
+      <input id="tekAlertPrice" class="tek-alert-input" type="text" inputmode="decimal" placeholder="mis. 1.09016" autocomplete="off" oninput="updateTekAlertHint()">
       <select id="tekAlertDir" class="tek-alert-select">
         <option value="touch">Sentuh</option>
         <option value="cross_up">Tembus Naik</option>
@@ -4584,6 +4587,7 @@ body:not(.light-theme) .ringkasan-gen-btn {
       </select>
       <input id="tekAlertNote" class="tek-alert-input tek-alert-note" type="text" maxlength="120" placeholder="Catatan setup (opsional)" autocomplete="off">
     </div>
+    <div id="tekAlertHint" class="tek-alert-hint" style="display:none"></div>
     <div class="tek-alert-row tek-alert-actions">
       <button type="button" class="tek-alert-btn" id="tekAlertSubmit" onclick="submitTekAlert(false)">+ Pasang Alert</button>
       <button type="button" class="tek-alert-btn tek-alert-btn-focus" id="tekAlertSubmitFocus" onclick="submitTekAlert(true)">Pasang &amp; Mode Fokus</button>
@@ -5013,7 +5017,7 @@ window.addEventListener('DOMContentLoaded', () => _updateNewsLangBtn());
 
 // Stempel versi terlihat — naikkan tiap kali ada perubahan fungsional, supaya
 // gampang konfirmasi user sedang pakai build mana (lihat daun_merah.md insiden versi-lama PWA).
-const APP_VERSION = '2026.11.24.1';
+const APP_VERSION = '2026.11.30.1';
 const FETCH_URL = '/api/feeds?type=rss';
 
 // Session 158: tabel keyword & logika kategori pindah SELURUHNYA ke /newscat.js
@@ -15594,11 +15598,20 @@ function szDerivePriceSetup(entry, sl, tp, dir, pipSize) {
   };
 }
 
+// Entry/SL/TP di Sizing memakai parser harga yang sama dengan bar alert: kolom
+// harga tidak lagi type=number, karena di perangkat ber-locale Indonesia koma
+// diketik user bisa terbaca 1,09016 -> 1 (salah baca senyap, lot jadi ngawur).
+function szReadPriceInput(id, pair) {
+  const el = document.getElementById(id);
+  const parsed = parsePriceInput(el ? el.value : '', pair);
+  return parsed.ok ? parsed.value : NaN;
+}
+
 function szAutoComputePips() {
   const pair  = document.getElementById('szPair').value;
-  const entry = parseFloat(document.getElementById('szEntryPrice').value);
-  const sl    = parseFloat(document.getElementById('szSLPrice').value);
-  const tp    = parseFloat(document.getElementById('szTPPrice').value);
+  const entry = szReadPriceInput('szEntryPrice', pair);
+  const sl    = szReadPriceInput('szSLPrice', pair);
+  const tp    = szReadPriceInput('szTPPrice', pair);
   const info  = document.getElementById('szAutoStopInfo');
   const rrInfo = document.getElementById('szComputedRRInfo');
   if (!entry || !sl || isNaN(entry) || isNaN(sl)) {
@@ -15768,9 +15781,9 @@ function calcSizing() {
   const priceDp = pair === 'XAU/USD' ? 2 : (pair.includes('JPY') ? 3 : 5);
 
   if (szMode === 'price') {
-    entry   = parseFloat(document.getElementById('szEntryPrice').value) || 0;
-    slPrice = parseFloat(document.getElementById('szSLPrice').value) || 0;
-    tpPrice = parseFloat(document.getElementById('szTPPrice').value) || 0;
+    entry   = szReadPriceInput('szEntryPrice', pair) || 0;
+    slPrice = szReadPriceInput('szSLPrice', pair) || 0;
+    tpPrice = szReadPriceInput('szTPPrice', pair) || 0;
     if (!entry || !slPrice || !tpPrice) {
       showToast('Input tidak lengkap', 'Isi Entry Price, SL Price, dan TP Price terlebih dahulu.');
       return;
@@ -18373,8 +18386,100 @@ function tekAlertSupported(pair) {
 }
 
 function tekAlertDecimals(pair) {
-  if (pair === 'XAUUSD') return 2;
-  return String(pair).slice(3) === 'JPY' ? 3 : 5;
+  const p = String(pair || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (p === 'XAUUSD') return 2;
+  return p.slice(3) === 'JPY' ? 3 : 5;
+}
+
+// Format masukan level harga — SATU parser untuk bar alert TEK dan Sizing.
+// Aturannya dipilih supaya angka tidak pernah salah baca diam-diam, karena
+// 1.09 dan 1.09016 terpaut 1,6 pip sementara alert tetap terpasang normal:
+//   "1.09016" / "1,09016"     -> 1.09016    (satu jenis pemisah = desimal)
+//   "1.090,16" / "1,090.16"   -> 1090.16    (dua jenis pemisah: yang TERAKHIR desimal)
+//   "1.090.160,25"            -> 1090160.25 (pemisah berulang, grup 3 digit = ribuan)
+//   spasi, NBSP, underscore, dan apostrof selalu dibuang sebagai pemisah ribuan.
+// `value` adalah angka yang benar-benar disimpan (sudah dibulatkan ke desimal instrumen).
+function parsePriceInput(raw, pair) {
+  const decimals = tekAlertDecimals(pair);
+  const text = String(raw == null ? '' : raw)
+    .replace(/[\u00A0\u2007\u202F\u2009\u200A]/g, '')
+    .replace(/[\s_'\u2019]/g, '')
+    .replace(/[\u2212\u2013\u2014]/g, '-');
+  if (!text) return { ok: false, error: 'Level harga belum diisi.' };
+  if (/[^0-9.,+-]/.test(text)) return { ok: false, error: 'Hanya angka, titik, dan koma yang boleh dipakai.' };
+  if (text.charAt(0) === '-') return { ok: false, error: 'Level harga harus angka positif.' };
+  const body = text.replace(/^[+-]/, '');
+  if (!/[0-9]/.test(body)) return { ok: false, error: 'Level harga harus berisi angka.' };
+
+  const dotCount = (body.match(/\./g) || []).length;
+  const commaCount = (body.match(/,/g) || []).length;
+  let normalized = body;
+  if (dotCount && commaCount) {
+    const cut = Math.max(body.lastIndexOf('.'), body.lastIndexOf(','));
+    normalized = body.slice(0, cut).replace(/[.,]/g, '') + '.' + body.slice(cut + 1).replace(/[.,]/g, '');
+  } else if (dotCount || commaCount) {
+    const sep = dotCount ? '.' : ',';
+    const parts = body.split(sep);
+    if (parts.length === 2) {
+      normalized = parts[0] + '.' + parts[1];
+    } else if (parts.slice(1).every(g => g.length === 3)) {
+      normalized = parts.join('');
+    } else {
+      return { ok: false, error: 'Format angka tidak dikenali — pakai satu pemisah desimal, mis. 1.09016.' };
+    }
+  }
+  if (!/^\d*\.?\d*$/.test(normalized) || !/[0-9]/.test(normalized)) {
+    return { ok: false, error: 'Format angka tidak dikenali — pakai satu pemisah desimal, mis. 1.09016.' };
+  }
+  const entered = Number(normalized);
+  if (!Number.isFinite(entered) || entered <= 0) return { ok: false, error: 'Level harga harus angka positif.' };
+  const factor = Math.pow(10, decimals);
+  const value = Math.round(entered * factor) / factor;
+  return { ok: true, value, decimals, entered, rounded: Math.abs(value - entered) > 1e-12 };
+}
+
+// Harga acuan untuk peringatan "jauh dari harga sekarang" — dibaca dari cache TA
+// yang sudah dimuat chart TEK, bukan fetch baru (hemat command Redis).
+function tekAlertCurrentPrice(pair) {
+  const sym = TEK_YAHOO_SYM[pair];
+  if (!sym) return null;
+  const key = `${sym}:${TEK_TV_TO_API_TF[tekTF] || '1d'}`;
+  const price = tekTaCache[key] && tekTaCache[key].data ? tekTaCache[key].data.current_price : null;
+  return Number.isFinite(Number(price)) && Number(price) > 0 ? Number(price) : null;
+}
+
+// Pratinjau di bawah kolom: user melihat angka yang AKAN disimpan, termasuk saat
+// masukannya dibulatkan atau terlalu jauh dari harga live (salah ketik).
+function updateTekAlertHint() {
+  const hint = document.getElementById('tekAlertHint');
+  const input = document.getElementById('tekAlertPrice');
+  if (!hint || !input) return;
+  const raw = String(input.value || '');
+  if (!raw.trim()) {
+    hint.style.display = 'none';
+    hint.textContent = '';
+    return;
+  }
+  const parsed = parsePriceInput(raw, tekPair);
+  hint.style.display = '';
+  if (!parsed.ok) {
+    hint.className = 'tek-alert-hint error';
+    hint.textContent = parsed.error;
+    return;
+  }
+  const parts = [`Disimpan sebagai ${parsed.value.toFixed(parsed.decimals)}`];
+  if (parsed.rounded) parts.push(`masukan ${parsed.entered} dibulatkan ke ${parsed.decimals} desimal`);
+  let cls = 'tek-alert-hint';
+  const current = tekAlertCurrentPrice(tekPair);
+  if (current) {
+    const devPct = Math.abs(parsed.value - current) / current * 100;
+    if (devPct > 5) {
+      parts.push(`${devPct.toFixed(1)}% dari harga sekarang ${current.toFixed(parsed.decimals)} — cek lagi kalau ini bukan level yang disengaja`);
+      cls += ' warn';
+    }
+  }
+  hint.className = cls;
+  hint.textContent = parts.join(' · ');
 }
 
 function tekAlertDirLabel(dir) {
@@ -18397,6 +18502,7 @@ function updateTekAlertAvailability() {
   bar.style.display = supported ? '' : 'none';
   const ids = ['tekAlertPrice', 'tekAlertDir', 'tekAlertNote', 'tekAlertSubmit', 'tekAlertSubmitFocus'];
   ids.forEach(id => { const el = document.getElementById(id); if (el) el.disabled = !supported; });
+  updateTekAlertHint();
 }
 
 function updateTekXauWarning() {
@@ -18479,10 +18585,9 @@ async function submitTekAlert(withFocus) {
   const priceEl = document.getElementById('tekAlertPrice');
   const dirEl = document.getElementById('tekAlertDir');
   const noteEl = document.getElementById('tekAlertNote');
-  const raw = String((priceEl && priceEl.value) || '').trim().replace(',', '.');
-  const value = Number(raw);
-  if (!raw || !Number.isFinite(value) || value <= 0) {
-    setTekAlertMsg('Isi level harga dengan angka positif, mis. 1.0850.', true);
+  const parsed = parsePriceInput(priceEl ? priceEl.value : '', tekPair);
+  if (!parsed.ok) {
+    setTekAlertMsg(parsed.error, true);
     if (priceEl) priceEl.focus();
     return;
   }
@@ -18493,7 +18598,7 @@ async function submitTekAlert(withFocus) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         pair: tekPair,
-        target_price: value,
+        target_price: parsed.value,
         direction: dirEl ? dirEl.value : 'touch',
         note: noteEl ? noteEl.value : '',
       }),
@@ -18503,7 +18608,8 @@ async function submitTekAlert(withFocus) {
     if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
     if (priceEl) priceEl.value = '';
     if (noteEl) noteEl.value = '';
-    setTekAlertMsg('Alert terpasang. Notifikasi dikirim ke Telegram saat level tersentuh.', false);
+    updateTekAlertHint();
+    setTekAlertMsg(`Alert ${parsed.value.toFixed(parsed.decimals)} terpasang. Notifikasi dikirim ke Telegram saat level tersentuh.`, false);
     await fetchTekAlerts();
     if (withFocus) toggleTekFocusMode(true);
   } catch(e) {
