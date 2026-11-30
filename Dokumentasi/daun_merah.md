@@ -11,12 +11,51 @@ FORMAT   : ## Changelog Session NNN (YYYY-MM-DD) — Judul   (sesi terbaru SELAL
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Last updated:** 2026-11-30 (Session 515 — Analisa Fundamental HTTP 500: alias Gemini `-latest` diganti model stabil)
+> **Last updated:** 2026-11-30 (Session 516 — audit prompt Analisa Fundamental: data dipangkas 64% + matriks 28 pair)
 > **Branch:** main — semua perubahan deployed ke production
 > **Working directory:** `c:\Users\sam\Documents\kerja\Daun_Merah`
 > **Struktur dokumentasi:** mulai dari [peta dokumentasi](README.md); semua file `daun_merah*.md` berada di folder ini (dipindah dari root). Referensi khusus: [daun_merah_ai.md](daun_merah_ai.md) (pemakaian AI: fitur, provider, limit, estimasi frekuensi) dan [daun_merah_vendor.md](daun_merah_vendor.md) (inventaris vendor/layanan eksternal).
 
 **Catatan riset S365:** evaluasi set lima pair AATAS menyimpulkan pair saat ini sudah cukup untuk fase asisten entry. Perluas pair hanya setelah outcome bersih per pair dan kualitas sumber harga cukup; rinciannya di `professional_llm_trader/riset.md` S365.
+
+## Changelog Session 516 (2026-11-30) — Audit prompt Analisa Fundamental: data dipangkas 64% + matriks 28 pair
+
+**Permintaan user.** Audit prompt fitur Analisa Fundamental dengan konteks "ingin bisa mengidentifikasi kinerja fundamental dari masing-masing pair secara lengkap", plus instruksi eksplisit: kalau tidak ada masalah, katakan tidak ada — jangan memaksakan temuan.
+
+**Bukti audit (read-only ke Redis produksi akun 2; akun 1 sedang menolak dengan "reached current Fixed plan limits").**
+
+| Currency | Field tersimpan | <=14 hari | Tanpa tanggal | >45 hari |
+|---|---|---|---|---|
+| USD | 125 | 61 | 2 | 19 |
+| EUR | 79 | 42 | 1 | 12 |
+| GBP | 60 | 18 | 2 | 18 |
+| JPY | 44 | 22 | 1 | 6 |
+| AUD | 40 | 18 | 2 | 8 |
+| CAD | 28 | 13 | 1 | 4 |
+| NZD | 27 | 8 | 1 | 6 |
+| CHF | 20 | 5 | 1 | 6 |
+
+Total 423 field (297 kunci unik). Prompt yang terkirim saat itu terukur **15.908 token**, dengan data block 33.141 karakter.
+
+**Temuan 1 — data block tanpa seleksi (nyata, diperbaiki).** Handler mengirim SELURUH isi hash apa adanya. 64 baris di antaranya hasil lelang obligasi (`Bid-to-cover`, `High Yield`, `Awarded High`, tenor yield) yang **tidak disebut kerangka analisis** dan **tidak discore UI** (`FUND_SCORE_RULES` tidak punya kunci itu; di layar masuk golongan "Lainnya"). Karena prompt menyuruh AI memprioritaskan tag "rilis <=14 hari" dan lelang rilis hampir tiap minggu, baris paling "segar" justru noise lelang — dan volumenya tidak seimbang: USD 125 field vs CHF 20, sehingga banyaknya baris bisa terbaca sebagai banyaknya bukti. Selain itu ada field pecahan headline sekali-jalan yang basi (mis. `Retail Consortium June Like-for-like Sales Up` 139 hari, `Wage Hikes Confirmed To Have Topped` 149 hari).
+
+**Temuan 2 — cakupan pair tidak lengkap (nyata, diperbaiki).** Prompt hanya meminta 3 pair terbaik (`SETUP FUNDAMENTAL PALING SEARAH`), jadi 25 dari 28 pair tidak pernah muncul. Untuk tujuan user (membaca kinerja fundamental tiap pair), ini kurang.
+
+**Temuan 3 — bukan masalah (tidak diubah).** Struktur aturan prompt sudah benar dan tidak saya sentuh: bobot waktu rilis, pembeda indikator kuartalan vs data seed, perbandingan actual vs forecast, larangan menyimpulkan indikator lain dari PPI, aturan CHF yang tidak boleh lolos hanya karena label safe-haven, serta kewajiban menandai confidence rendah. Tidak ada kontradiksi antar-aturan yang ditemukan.
+
+**Perbaikan (`api/admin.js`).**
+- Helper murni baru `_selectFundPromptRows()`: buang baris lelang/teknis (`FUND_PROMPT_SKIP_RE`), dahulukan indikator inti (`FUND_PROMPT_CORE_KEYS`, sama dengan yang discore UI) lalu yang paling baru, maksimal **20 baris per currency** (`FUND_PROMPT_MAX_ROWS`). Handler menambahkan keterangan `(N indikator lain tidak disertakan)` di tiap currency.
+- Prompt mendapat paragraf `CATATAN DATA`: daftar sudah dipangkas, dan **jumlah baris yang lebih sedikit bukan bukti fundamental lebih tipis** — menutup celah bias volume yang lama.
+- Helper murni baru `_formatFundPairMatrix()`: menempel bagian `KINERJA FUNDAMENTAL PER PAIR` berisi **28 pair lengkap** (konvensi pasar: EUR/GBP/AUD/NZD/USD/CAD/CHF/JPY sebagai base lebih dulu), dihitung DI KODE dari ranking 8 currency yang sudah di-parse — bukan meminta AI menghitung 28 pasangan sendiri (rawan tidak konsisten) dan tanpa AI call tambahan. Urut paling tegas (selisih peringkat terbesar) dulu; selisih 1 peringkat diberi label `tipis`. Fail-open: ranking gagal di-parse -> blok dilewati.
+- `index.html`: header baru didaftarkan di `FUND_PDF_KNOWN_HEADERS` supaya unduhan PDF memecah bagiannya dengan benar (tampilan layar memakai `textContent`, jadi tidak perlu perubahan).
+
+**Dampak terukur.** Baris data 423 -> **160** (20 per currency, kedelapan currency kini sebanding), data block 33.141 -> **11.854 karakter (-64%)**, prompt token 15.908 -> **7.002** (diukur ulang dengan prompt baru terhadap data produksi).
+
+**Verifikasi.** `npm test` **1723/1723 hijau** (7 test baru: buang baris lelang, indikator inti didahulukan, batas 20 baris, input kosong, 28 pair + arah condong + label tipis, ranking tidak lengkap -> null, dan satu test handler penuh yang memastikan prompt tidak memuat baris lelang serta matriks pair ditempel sebelum blok pergerakan ranking). Live setelah deploy: `?action=fundamental_analysis&force=true` -> **HTTP 200**, **8226 karakter**, ranking 8 currency, **28 baris pair**, blok pergerakan ranking utuh.
+
+**Catatan keandalan provider hari ini.** Setelah verifikasi sukses itu, dua percobaan regenerasi berikutnya gagal: `gemini-3.6-flash` membalas **503 "high demand"**, lalu kedua model kena timeout 22 detik (latensi provider sempat ~55 detik bahkan untuk prompt baru; permintaan sepele "balas ok" pun butuh 10,9 detik). Ini kondisi kapasitas Google, bukan regresi kode — cache hasil sukses tetap tersaji ke pengguna (HTTP 200 dari cache, 0,6 detik, 8226 karakter). Risiko yang sama sudah dicatat di Session 515.
+
+**Batas.** Matriks pair menyatakan arah berdasarkan JARAK PERINGKAT, bukan besar-kecilnya selisih fundamental; pasangan berjarak 1 peringkat sengaja ditandai tipis. Sumber ranking tetap AI — kalau AI salah menilai satu currency, seluruh 7 pair yang memuat currency itu ikut bergeser.
 
 ## Changelog Session 515 (2026-11-30) — Analisa Fundamental HTTP 500: alias Gemini `-latest` diganti model stabil
 
