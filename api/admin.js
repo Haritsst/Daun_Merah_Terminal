@@ -1823,8 +1823,12 @@ const GEMINI_URL_FUND   = 'https://generativelanguage.googleapis.com/v1beta/open
 // diuji: gemini-3.5-flash dan gemini-3.6-flash (masing-masing ~1,8-2,1 detik).
 // Ini juga rekomendasi riset sendiri (daun_merah_riset.md: aplikasi produksi
 // sebaiknya memakai model stable yang spesifik, bukan alias yang di-hot-swap).
-const GEMINI_MODEL_FUND          = 'gemini-3.5-flash';
-const GEMINI_MODEL_FUND_FALLBACK = 'gemini-3.6-flash';
+// Urutan primary/fallback = keputusan user (2026-11-30): gemini-3.6-flash primary,
+// gemini-3.5-flash cadangan. Keduanya terverifikasi menyelesaikan prompt produksi
+// asli (prompt 15,9 ribu token): 3.6-flash 7,3 detik / 4560 karakter finish=stop,
+// 3.5-flash 5287 karakter di produksi.
+const GEMINI_MODEL_FUND          = 'gemini-3.6-flash';
+const GEMINI_MODEL_FUND_FALLBACK = 'gemini-3.5-flash';
 // Circuit key SENGAJA khusus fitur ini (2026-08-25, sebelumnya 'ai:gemini' dipakai
 // bersama market-digest.js & journal.js) — lihat penjelasan lengkap di CB_GEMINI
 // market-digest.js & daun_merah.md Session 328.

@@ -60,7 +60,7 @@ function fakeReqRes() {
 
 const handler = require('../../api/admin.js');
 
-test('fundamental_analysis: Gemini sukses — 1 fetch call, model stabil gemini-3.5-flash', async () => {
+test('fundamental_analysis: Gemini sukses — 1 fetch call, model stabil gemini-3.6-flash', async () => {
   await withEnv({ GEMINI_API_KEY: 'sk-gm' }, async () => {
     const calls = [];
     const { req, res } = fakeReqRes();
@@ -74,7 +74,7 @@ test('fundamental_analysis: Gemini sukses — 1 fetch call, model stabil gemini-
     assert.strictEqual(res.body.analysis, 'ranking gemini');
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(calls[0].url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
-    assert.strictEqual(calls[0].body.model, 'gemini-3.5-flash');
+    assert.strictEqual(calls[0].body.model, 'gemini-3.6-flash');
     assert.strictEqual(calls[0].body.reasoning_effort, 'low');
   });
 });
@@ -123,8 +123,8 @@ test('fundamental_analysis: Gemini percobaan 1 gagal (503), percobaan 2 pindah m
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body.analysis, 'ranking gemini retry');
     // 2026-11-30: percobaan 2 WAJIB pindah model, bukan retry model yang sedang penuh.
-    assert.strictEqual(calls[0].body.model, 'gemini-3.5-flash');
-    assert.strictEqual(calls[1].body.model, 'gemini-3.6-flash');
+    assert.strictEqual(calls[0].body.model, 'gemini-3.6-flash');
+    assert.strictEqual(calls[1].body.model, 'gemini-3.5-flash');
   });
 });
 

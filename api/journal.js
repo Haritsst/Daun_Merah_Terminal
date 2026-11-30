@@ -56,8 +56,10 @@ const GEMINI_URL   = 'https://generativelanguage.googleapis.com/v1beta/openai/ch
 // GEMINI_MODEL_FUND di admin.js): alias `gemini-flash-latest` sudah bergeser ke
 // gemini-3.8-flash yang sedang kelebihan beban — hang >30 detik / 503, jadi AI Coach
 // ikut gagal total. gemini-3.5-flash dan gemini-3.6-flash terverifikasi sehat (~2 dtk).
-const GEMINI_MODEL          = 'gemini-3.5-flash';
-const GEMINI_MODEL_FALLBACK = 'gemini-3.6-flash';
+// Urutan primary/fallback mengikuti keputusan user (2026-11-30): 3.6-flash primary,
+// 3.5-flash cadangan — sama dengan Analisa Fundamental di admin.js.
+const GEMINI_MODEL          = 'gemini-3.6-flash';
+const GEMINI_MODEL_FALLBACK = 'gemini-3.5-flash';
 // Circuit key SENGAJA khusus fitur ini (2026-08-25, sebelumnya 'ai:gemini' dipakai
 // bersama market-digest.js & admin.js) — lihat penjelasan lengkap di CB_GEMINI
 // market-digest.js & daun_merah.md Session 328. Root cause bug user-facing: pesan

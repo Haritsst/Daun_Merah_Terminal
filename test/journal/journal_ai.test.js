@@ -51,7 +51,7 @@ function errResponse(status) {
 delete require.cache[require.resolve('../../api/journal.js')];
 const { _aiCall: aiCall } = require('../../api/journal.js');
 
-test('aiCall: Gemini sukses — 1 fetch call, model stabil gemini-3.5-flash, reasoning_effort low', async () => {
+test('aiCall: Gemini sukses — 1 fetch call, model stabil gemini-3.6-flash, reasoning_effort low', async () => {
   await withEnv({ GEMINI_API_KEY: 'sk-gm' }, async () => {
     const calls = [];
     await withFetch(async (url, opts) => {
@@ -63,7 +63,7 @@ test('aiCall: Gemini sukses — 1 fetch call, model stabil gemini-3.5-flash, rea
     });
     assert.strictEqual(calls.length, 1);
     assert.ok(calls[0].url.includes('generativelanguage.googleapis.com'));
-    assert.strictEqual(calls[0].body.model, 'gemini-3.5-flash');
+    assert.strictEqual(calls[0].body.model, 'gemini-3.6-flash');
     assert.strictEqual(calls[0].body.reasoning_effort, 'low');
   });
 });
@@ -90,7 +90,7 @@ test('aiCall: Gemini gagal di percobaan 1, sukses di percobaan 2 -> retry menyel
     });
     assert.strictEqual(calls, 2, 'harus retry tepat 1x (total 2 fetch call), bukan langsung menyerah di percobaan pertama');
     // 2026-11-30: percobaan 2 pindah model fallback (alias -latest sudah tidak dipakai).
-    assert.deepStrictEqual(models, ['gemini-3.5-flash', 'gemini-3.6-flash']);
+    assert.deepStrictEqual(models, ['gemini-3.6-flash', 'gemini-3.5-flash']);
   });
 });
 
