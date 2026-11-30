@@ -2236,6 +2236,11 @@ PERLU DIWASPADAI:
   // (22+22+2=46s) tetap muat aman di bawah maxDuration 60s & AbortSignal client 55s.
   // Percobaan 2 pindah ke MODEL fallback (2026-11-30): retry ke model yang SAMA tidak
   // menolong kalau penyebabnya kapasitas model itu sendiri (persis insiden ini).
+  // max_tokens 3500 -> 8000 (2026-11-30): Gemini 3.x menghitung token "thinking" ke
+  // dalam batas output. Terbukti live setelah deploy model stabil: jawaban berhenti di
+  // TENGAH KALIMAT setelah 536 karakter (finish_reason=length) walau HTTP 200 — trace
+  // thinking untuk prompt data 8 currency menghabiskan hampir seluruh 3500. 8000 memberi
+  // ruang nyata untuk jawaban (~1000-1200 token) + thinking, tanpa menaikkan timeout.
   const GEMINI_KEY = process.env.GEMINI_API_KEY;
   if (GEMINI_KEY && await cb.canCall(CB_GEMINI_ADMIN)) {
     for (let attempt = 1; attempt <= 2 && !analysis; attempt++) {
@@ -2246,7 +2251,7 @@ PERLU DIWASPADAI:
         const r = await fetch(GEMINI_URL_FUND, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GEMINI_KEY}` },
-          body: JSON.stringify({ model, messages: fundMessages, max_tokens: 3500, temperature: 0.3, reasoning_effort: 'low' }),
+          body: JSON.stringify({ model, messages: fundMessages, max_tokens: 8000, temperature: 0.3, reasoning_effort: 'low' }),
           signal: AbortSignal.timeout(22000),
         });
         if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e?.error?.message || `HTTP ${r.status}`); }
