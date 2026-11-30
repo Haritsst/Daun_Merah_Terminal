@@ -6892,7 +6892,8 @@ async function downloadAnalisaPdf() {
 const FUND_PDF_KNOWN_HEADERS = [
   'TEMA MAKRO LINTAS-CURRENCY', 'OUTLOOK PER CURRENCY', 'RANKING KEKUATAN FUNDAMENTAL',
   'TERKUAT', 'TERLEMAH', 'SETUP FUNDAMENTAL PALING SEARAH', 'PERLU DIWASPADAI',
-  'PERGERAKAN RANKING VS UPDATE SEBELUMNYA',
+  // Blok deterministik dari kode (2026-11-30): matriks 28 pair + pergerakan ranking.
+  'KINERJA FUNDAMENTAL PER PAIR', 'PERGERAKAN RANKING VS UPDATE SEBELUMNYA',
 ];
 function _fundamentalTextToPdfSections(text) {
   const sections = [];

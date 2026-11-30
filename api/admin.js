@@ -2062,6 +2062,95 @@ function _formatFundDataLine(key, v, nowMs = Date.now()) {
   return parts.join('');
 }
 
+// ── Seleksi baris data prompt fundamental (audit 2026-11-30) ──────────────────
+// Dulu SEMUA field hash dikirim apa adanya ke AI. Verifikasi live: 423 field untuk
+// 8 currency (USD 125, CHF 20), membuat prompt 15.908 token. Dari jumlah itu 64 baris
+// adalah hasil lelang obligasi (bid-to-cover / high yield / tenor yield) yang TIDAK
+// disebut kerangka analisis dan TIDAK dipakai skor UI (`FUND_SCORE_RULES`), sementara
+// aturan bobot waktu menyuruh AI memprioritaskan tag "rilis <=14 hari" — lelang rilis
+// hampir tiap minggu, jadi noise paling "segar" justru bisa menenggelamkan data makro.
+// Sekarang: baris teknis lelang dibuang, indikator inti (sama dengan yang discore UI)
+// dijamin masuk, sisanya diisi yang paling baru, maksimal FUND_PROMPT_MAX_ROWS per
+// currency supaya kedalaman data antar currency sebanding (bukan USD 6x CHF).
+const FUND_PROMPT_SKIP_RE = /bid-to-cover|high yield|awarded high|\byield\b/i;
+const FUND_PROMPT_MAX_ROWS = 20;
+const FUND_PROMPT_CORE_KEYS = new Set([
+  // Suku bunga bank sentral
+  'Fed Rate', 'ECB Rate', 'BOE Rate', 'BOJ Rate', 'BOC Rate', 'RBA Rate', 'RBNZ Rate', 'SNB Rate',
+  // Inflasi
+  'CPI YoY', 'CPI MoM', 'CPI QoQ', 'Core CPI MoM', 'Core CPI YoY', 'Core PCE', 'Core PCE YoY',
+  'PPI MoM', 'Core PPI MoM', 'CPI Flash YoY', 'German CPI YoY',
+  // Pertumbuhan
+  'GDP QoQ', 'GDP QoQ Flash', 'GDP MoM', 'GDP Nowcast',
+  // Tenaga kerja
+  'NFP', 'Employment Change', 'Unemployment Rate', 'Jobless Claims', 'Continuing Claims',
+  'Claimant Count', 'Participation Rate', 'Wage Growth', 'JOLTS Job Openings', 'ADP Employment',
+  'ADP Employment Weekly',
+  // Aktivitas & sentimen
+  'ISM Manufacturing', 'ISM Services', 'Manufacturing PMI', 'Services PMI', 'Composite PMI',
+  'Chicago PMI', 'Ivey PMI', 'Tankan Mfg Index', 'Industrial Production', 'Factory Orders',
+  'Capacity Utilization', 'IFO Business', 'ZEW Sentiment', 'KOF Barometer', 'GfK Consumer Climate',
+  'Consumer Confidence', 'Business Confidence', 'NAB Business Conf',
+  // Permintaan
+  'Retail Sales MoM', 'Retail Sales YoY', 'Retail Sales Control Group MoM', 'Household Spending MoM',
+  'Building Approvals', 'Building Permits', 'Housing Starts', 'Durable Goods Orders',
+  'Existing Home Sales', 'New Home Sales', 'Personal Income', 'Personal Spending',
+  // Eksternal
+  'Trade Balance', 'Current Account',
+]);
+
+// Return array [key, value] terpilih (maks FUND_PROMPT_MAX_ROWS), urut: indikator inti
+// dulu, lalu yang paling baru. Fungsi murni — dipakai handler dan unit test.
+function _selectFundPromptRows(data, nowMs = Date.now()) {
+  const entries = Object.entries(data || {}).filter(([k]) => !FUND_PROMPT_SKIP_RE.test(k));
+  const rank = ([k, v]) => {
+    const age = _fundAgeDays(v && v.date, nowMs);
+    return { core: FUND_PROMPT_CORE_KEYS.has(k) ? 0 : 1, age: age === null ? Number.MAX_SAFE_INTEGER : age };
+  };
+  return entries
+    .sort((a, b) => {
+      const ra = rank(a), rb = rank(b);
+      if (ra.core !== rb.core) return ra.core - rb.core;
+      if (ra.age !== rb.age) return ra.age - rb.age;
+      return a[0].localeCompare(b[0]);
+    })
+    .slice(0, FUND_PROMPT_MAX_ROWS);
+}
+
+// ── Matriks fundamental per pair (audit 2026-11-30, permintaan user: "identifikasi
+// kinerja fundamental masing-masing pair secara lengkap") ─────────────────────
+// Prompt lama hanya meminta 3 pair terbaik (SETUP FUNDAMENTAL PALING SEARAH), jadi 25
+// dari 28 pair tidak pernah terlihat. Blok ini dihitung DI KODE dari ranking 8 currency
+// yang sudah di-generate (bukan minta AI menghitung 28 pasangan sendiri — rawan tidak
+// konsisten), jadi 28 pair selalu tercakup tanpa AI call tambahan. Urutan pair ikut
+// konvensi pasar (EUR/GBP/AUD/NZD/USD/CAD/CHF/JPY sebagai base lebih dulu).
+const FUND_PAIR_BASE_ORDER = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
+function _formatFundPairMatrix(rankingOrder) {
+  if (!Array.isArray(rankingOrder) || rankingOrder.length !== 8) return null;
+  const pos = {};
+  rankingOrder.forEach((cur, i) => { pos[cur] = i + 1; });
+  const rows = [];
+  for (let i = 0; i < FUND_PAIR_BASE_ORDER.length; i++) {
+    for (let j = i + 1; j < FUND_PAIR_BASE_ORDER.length; j++) {
+      const base = FUND_PAIR_BASE_ORDER[i], quote = FUND_PAIR_BASE_ORDER[j];
+      if (!pos[base] || !pos[quote]) continue;
+      const gap = Math.abs(pos[base] - pos[quote]);
+      rows.push({
+        label: `${base}/${quote}`, base, quote, gap,
+        basePos: pos[base], quotePos: pos[quote],
+        stronger: pos[base] < pos[quote] ? base : quote,
+      });
+    }
+  }
+  if (rows.length === 0) return null;
+  // Paling tegas dulu (selisih peringkat terbesar), lalu urutan abjad pair.
+  rows.sort((a, b) => (b.gap - a.gap) || a.label.localeCompare(b.label));
+  const lines = rows.map((r, i) =>
+    `${i + 1}. ${r.label} — ${r.base} #${r.basePos} vs ${r.quote} #${r.quotePos}: condong ${r.stronger}${r.gap <= 1 ? ' (tipis, selisih 1 peringkat)' : ` (selisih ${r.gap} peringkat)`}`
+  );
+  return `KINERJA FUNDAMENTAL PER PAIR:\n(28 pair, dihitung kode dari ranking di atas; selisih = jarak peringkat, makin besar makin tegas)\n${lines.join('\n')}`;
+}
+
 // Backstop terhadap Gemini yang tetap menulis markdown (**tebal**, *miring*, ### header,
 // bullet "-"/"*", pemisah "---") walau prompt sudah eksplisit melarangnya (2026-08-10,
 // terbukti di produksi — instruksi prompt saja tidak cukup diandalkan). Output fitur ini
@@ -2157,10 +2246,13 @@ async function fundamentalAnalysisHandler(req, res) {
   const nowMs = Date.now();
   const dataBlock = FUND_CURRENCIES.map(cur => {
     const d = fundData[cur] || {};
-    const lines = Object.entries(d)
+    const selected = _selectFundPromptRows(d, nowMs);
+    const lines = selected
       .map(([k, v]) => _formatFundDataLine(k, v, nowMs))
       .join('\n');
-    return `${cur}:\n${lines || '  (no data)'}`;
+    const omitted = Object.keys(d).length - selected.length;
+    const note = omitted > 0 ? `\n  (${omitted} indikator lain tidak disertakan)` : '';
+    return `${cur}:\n${lines || '  (no data)'}${note}`;
   }).join('\n\n');
 
   const prompt = `Kamu adalah analis forex makro senior. Berikut data fundamental ekonomi terbaru per currency:
@@ -2175,6 +2267,8 @@ ATURAN BOBOT WAKTU (penting — pasar men-trade data terbaru, bukan level lama):
 - Currency yang beberapa rilis terbarunya konsisten membaik layak naik ranking meski levelnya biasa saja; sebaliknya level bagus yang datanya basi dan mulai memburuk harus turun.
 - Indikator yang MEMANG kuartalan/musiman menurut sifatnya (mis. GDP QoQ, CPI QoQ negara yang rilis inflasinya per-kuartal seperti AUD/NZD) WAJAR berumur 1-3 bulan di antara rilis — itu bukan tanda data rusak/diabaikan, cuma siklus rilis normal. Bedakan dari indikator yang SEHARUSNYA rilis bulanan tapi tag-nya "berdasar data seed, belum terkonfirmasi update" — itu baru sinyal data benar-benar tidak ter-update, bukan sekadar tenor rilisnya panjang.
 - Kalau ada tag "forecast X" di suatu indikator, itu ekspektasi konsensus pasar SEBELUM rilis — bandingkan actual vs forecast (beat/in-line/miss), bukan cuma actual vs "sebelumnya". Rilis yang beat ekspektasi (walau levelnya turun dari bulan lalu) sering lebih bullish bagi currency itu daripada rilis yang cuma sama dengan bulan lalu tapi miss ekspektasi — beat/miss vs konsensus adalah sinyal yang biasanya lebih menggerakkan pasar daripada arah vs previous saja.
+
+CATATAN DATA: daftar per currency sudah dipangkas ke indikator makro paling relevan (maksimal 20 baris). Baris lelang obligasi/teknis (bid-to-cover, high yield, tenor yield) dan sisa rilis minor sengaja tidak disertakan karena bukan bagian kerangka di bawah. Jumlah baris yang lebih sedikit TIDAK berarti fundamental currency itu lebih tipis — jangan pakai banyaknya baris sebagai bukti kekuatan/kelemahan.
 
 KERANGKA ANALISIS per currency (pakai ini untuk menyusun OUTLOOK, bukan buat mengarang indikator yang tidak ada di data):
 1. Arah & momentum kebijakan moneter: level suku bunga + status (baru dinaikkan/dipangkas/ditahan) = hawkish/netral/dovish. PAKAI KRITERIA INI KONSISTEN untuk SEMUA 8 currency TERMASUK CHF — status "safe-haven" CHF adalah karakteristik struktural, BUKAN alasan untuk mengabaikan suku bunga rendah/inflasi ultra-rendahnya sendiri. Kalau CHF tetap dinaikkan ranking meski suku bunganya terendah, jelaskan alasan konkret (mis. capital inflow risk-off), bukan cuma label "safe-haven" generik.
@@ -2280,6 +2374,10 @@ PERLU DIWASPADAI:
   // lihat atas). Fail-open total: parse gagal / belum ada cache lama -> analysis tetap
   // dikirim apa adanya tanpa blok delta, bukan error.
   const rankingOrder = _parseFundRankingOrder(analysis);
+  // Matriks 28 pair (2026-11-30) — deterministik dari ranking, selalu ditempel kalau
+  // ranking berhasil di-parse. Fail-open: ranking tidak terbaca -> blok dilewati.
+  const pairBlock = _formatFundPairMatrix(rankingOrder);
+  if (pairBlock) analysis = `${analysis}\n\n${pairBlock}`;
   if (rankingOrder && previousObj && Array.isArray(previousObj.ranking) && previousObj.generated_at) {
     const hoursAgo = Math.max(1, Math.round((Date.now() - new Date(previousObj.generated_at).getTime()) / 3600000));
     const deltaBlock = _formatFundRankingDelta(previousObj.ranking, rankingOrder, `~${hoursAgo} jam lalu`);
@@ -10183,6 +10281,8 @@ module.exports.detectPushCat = detectPushCat;
 module.exports._fundAgeDays = _fundAgeDays;
 module.exports._fundSeedAgeDays = _fundSeedAgeDays;
 module.exports._formatFundDataLine = _formatFundDataLine;
+module.exports._selectFundPromptRows = _selectFundPromptRows;
+module.exports._formatFundPairMatrix = _formatFundPairMatrix;
 module.exports._stripMarkdown = _stripMarkdown;
 module.exports._parseFundRankingOrder = _parseFundRankingOrder;
 module.exports._formatFundRankingDelta = _formatFundRankingDelta;
