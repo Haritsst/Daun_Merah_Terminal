@@ -78,6 +78,18 @@ test('masukan tidak valid ditolak dengan pesan spesifik, bukan diam-diam jadi 0'
   assert.equal(parsePriceInput('1e5', EUR).ok, false);
 });
 
+test('level ekstrem dari harga live wajib konfirmasi kedua, bukan langsung tersimpan', () => {
+  assert.match(html, /const TEK_ALERT_WARN_PCT = 5;/);
+  assert.match(html, /const TEK_ALERT_FAR_PCT = 20;/);
+  const submit = grab('async function submitTekAlert(', '\nasync function deleteTekAlert');
+  assert.match(submit, /devPct > TEK_ALERT_FAR_PCT/);
+  assert.match(submit, /tekan tombol sekali lagi dalam 10 detik/);
+  assert.match(submit, /tekAlertConfirm\.until/);
+  const hint = grab('function updateTekAlertHint()', '\nfunction tekAlertDirLabel');
+  assert.match(hint, /TEK_ALERT_WARN_PCT/);
+  assert.match(hint, /kemungkinan salah pair atau salah ketik/);
+});
+
 test('form alert dan Sizing memakai parser yang sama', () => {
   assert.match(html, /id="tekAlertHint"/);
   assert.match(html, /id="tekAlertPrice"[^>]*oninput="updateTekAlertHint\(\)"/);

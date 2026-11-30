@@ -5017,7 +5017,7 @@ window.addEventListener('DOMContentLoaded', () => _updateNewsLangBtn());
 
 // Stempel versi terlihat — naikkan tiap kali ada perubahan fungsional, supaya
 // gampang konfirmasi user sedang pakai build mana (lihat daun_merah.md insiden versi-lama PWA).
-const APP_VERSION = '2026.11.30.1';
+const APP_VERSION = '2026.11.30.2';
 const FETCH_URL = '/api/feeds?type=rss';
 
 // Session 158: tabel keyword & logika kategori pindah SELURUHNYA ke /newscat.js
@@ -18448,6 +18448,15 @@ function tekAlertCurrentPrice(pair) {
   return Number.isFinite(Number(price)) && Number(price) > 0 ? Number(price) : null;
 }
 
+// Ambang jarak level terhadap harga live. >5% diberi peringatan, >20% wajib
+// dikonfirmasi dua kali — kasus nyata yang dilaporkan user: EUR/USD 1.09016 lalu
+// dipasang 0.81214 (angka pair lain). Level sejauh itu tidak akan pernah tersentuh
+// dalam waktu wajar, jadi lebih aman minta ketuk kedua daripada diam-diam tersimpan.
+const TEK_ALERT_WARN_PCT = 5;
+const TEK_ALERT_FAR_PCT = 20;
+const TEK_ALERT_CONFIRM_MS = 10000;
+let tekAlertConfirm = null; // { pair, value, until } — ketukan pertama pada level ekstrem
+
 // Pratinjau di bawah kolom: user melihat angka yang AKAN disimpan, termasuk saat
 // masukannya dibulatkan atau terlalu jauh dari harga live (salah ketik).
 function updateTekAlertHint() {
@@ -18473,7 +18482,10 @@ function updateTekAlertHint() {
   const current = tekAlertCurrentPrice(tekPair);
   if (current) {
     const devPct = Math.abs(parsed.value - current) / current * 100;
-    if (devPct > 5) {
+    if (devPct > TEK_ALERT_FAR_PCT) {
+      parts.push(`${devPct.toFixed(1)}% dari harga sekarang ${current.toFixed(parsed.decimals)} — kemungkinan salah pair atau salah ketik`);
+      cls += ' error';
+    } else if (devPct > TEK_ALERT_WARN_PCT) {
       parts.push(`${devPct.toFixed(1)}% dari harga sekarang ${current.toFixed(parsed.decimals)} — cek lagi kalau ini bukan level yang disengaja`);
       cls += ' warn';
     }
@@ -18591,6 +18603,22 @@ async function submitTekAlert(withFocus) {
     if (priceEl) priceEl.focus();
     return;
   }
+  // Level ekstrem (contoh EUR/USD dipasang 0.81214) bukan ditolak permanen, tapi
+  // wajib ketukan kedua pada nilai yang sama dalam 10 detik — jeda ini cukup untuk
+  // menghentikan salah tempel dari pair lain tanpa menghalangi level jangka panjang.
+  const current = tekAlertCurrentPrice(tekPair);
+  const devPct = current ? Math.abs(parsed.value - current) / current * 100 : 0;
+  if (current && devPct > TEK_ALERT_FAR_PCT) {
+    const now = Date.now();
+    const confirmed = tekAlertConfirm && tekAlertConfirm.pair === tekPair
+      && tekAlertConfirm.value === parsed.value && now < tekAlertConfirm.until;
+    if (!confirmed) {
+      tekAlertConfirm = { pair: tekPair, value: parsed.value, until: now + TEK_ALERT_CONFIRM_MS };
+      setTekAlertMsg(`Level ${parsed.value.toFixed(parsed.decimals)} berjarak ${devPct.toFixed(1)}% dari harga sekarang ${current.toFixed(parsed.decimals)}. Cek pair yang dipilih, lalu tekan tombol sekali lagi dalam 10 detik kalau level ini memang disengaja.`, true);
+      return;
+    }
+  }
+  tekAlertConfirm = null;
   setTekAlertMsg('Memasang alert...', false);
   try {
     const r = await fetch('/api/admin?action=price_alerts', {
