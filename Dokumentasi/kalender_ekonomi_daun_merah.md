@@ -11,6 +11,14 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 > **Tujuan riset kalender:** Petakan minggu tenang untuk delapan mata uang, lalu uji apakah kalender membantu memilih waktu untuk setup yang sudah punya arah makro dan konfirmasi teknikal. Simulasi Driver vs Quiet Anchor berbasis kejutan USD tercatat sebagai tahap awal di §1. [Uji kalender pada setup makro dan teknikal](#uji-kalender-pada-setup-makro-dan-teknikal)
 
+## Status riset kalender
+
+**Belum selesai, per 1 Desember 2026.** Pertanyaan utama masih terbuka. Pada minggu ketika salah satu dari delapan mata uang bebas High Impact, kapan harga pasangan lebih konsisten mengikuti bias fundamental relatif kedua mata uang, dan kapan kalender tersebut membantu memilih jendela eksekusi setelah setup teknikal terbentuk?
+
+**Bukti yang sudah ada.** Riwayat kalender per mata uang dan data harga telah diperiksa. Pada uji arah mingguan, harga searah skor makro pada 54,3% pengamatan ketika tepat satu sisi tenang dan 51,8% ketika kedua sisi punya High Impact. Kelebihan itu tidak bertahan konsisten pada perbandingan setelah komposisi pair dan periode disesuaikan. Varian penggerak makro baru dengan lawan netral ketat memberi +4,57R dari 35 posisi pada gabungan 2014–2021. Angka tersebut berlaku untuk definisi penggerak, lawan, aturan H4, dan biaya yang dibakukan dalam varian itu. [Uji arah dan eksekusi](#uji-kalender-pada-setup-makro-dan-teknikal) · [Validasi varian netral ketat](#validasi-netral-ketat-pada-20182021)
+
+**Yang belum terjawab.** Belum ada dasar yang cukup untuk memilih minggu atau jendela entry berdasarkan kalender bagi cara trading pengguna. Analisis berikutnya perlu berangkat dari peta minggu tenang per mata uang dan bias makro kedua sisi yang tersedia saat itu. Nilai arah, besarnya gerak, dan gerak balik sebelum memakai aturan entry tertentu. Setelah itu, bandingkan manfaat kalender pada setup teknikal yang setara dan pertimbangkan jadwal sisi lawan selama posisi terbuka.
+
 ---
 
 ## 1. Hasil Backtest: Driver USD vs Quiet Anchor (Jan 2024 – Mar 2025)

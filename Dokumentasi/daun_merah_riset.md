@@ -24,6 +24,12 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## Riset Aktif
 
+### [2026-12-01] Minggu tenang sebagai filter eksekusi forex — belum selesai
+
+**Pertanyaan pengguna.** Untuk masing-masing dari delapan mata uang, petakan rentang minggu bebas High Impact. Selama rentang itu, apakah harga cenderung mengikuti bias fundamental relatif terhadap mata uang lawan dan memberi jendela eksekusi yang lebih bersih setelah ada konfirmasi teknikal? Ruang lingkupnya mencakup pola harga per mata uang dan per pair, termasuk jadwal sisi lawan selama posisi direncanakan terbuka.
+
+**Status bukti.** Saat entry dekat rilis, uji historis menemukan gerak melawan posisi yang sedikit lebih besar. Hasil minggu tenang sepanjang pekan belum menunjukkan manfaat eksekusi yang konsisten. Varian penggerak baru melawan lawan netral ketat menghasilkan +4,57R dari 35 posisi pada gabungan 2014–2021 setelah aturan H4, batas satu posisi per minggu, dan biaya model diterapkan. Temuan itu memberi petunjuk untuk satu varian. Sampel, perubahan hasil antarperiode, dan definisi makro serta teknikal yang dibakukan masih membatasi jawaban atas pertanyaan pengguna. [Status, pertanyaan terbuka, dan laporan lengkap](kalender_ekonomi_daun_merah.md#status-riset-kalender)
+
 ### [2026-12-01] Validasi historis filter minggu tenang dengan lawan netral ketat
 
 **Pertanyaan.** Apakah penggerak baru yang kemudian memasuki minggu tenang memberi hasil eksekusi lebih baik saat lawan punya growth dan inflasi sama-sama netral? Aturan dari uji 2022–2026 dibekukan dan dijalankan pada dua periode terdahulu yang belum dipakai untuk memilih aturan.
@@ -36,7 +42,7 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 **Hasil.** Pada 28 pair selama periode uji terpisah April 2025–November 2026, penggerak yang masuk minggu tenang searah pada 56/102 pengamatan dengan lawan netral. Pembanding dengan High Impact 81/175. Selisih gerak setelah pencocokan pair, penggerak, arah, dan tahun adalah −0,092 poin persentase. Model H4 dengan minggu tenang −2,37R pada 28 posisi. Hasil lawan jelas berlawanan terlalu terbatas untuk menyimpulkan penambahan manfaat dari kalender. [Laporan metode dan hasil](kalender_ekonomi_daun_merah.md#uji-penggerak-menjelang-transisi-ke-minggu-tenang)
 
-**Temuan eksploratif.** Lawan dengan growth dan inflasi sama-sama netral memberi +2,99R dari 22 posisi setelah penggerak masuk minggu tenang, dibanding +1,80R dari 47 posisi pada baseline semua jadwal. Konfirmasi tambahan dari keranjang mata uang penggerak pada minggu sebelumnya menghasilkan 66,7% searah pada 27 pasangan dan +2,31R pada delapan posisi, tetapi arah dan profit melemah pada sampel lebih awal. Kedua pola masih membutuhkan sampel independen. [Sumber kalender](https://www.forexfactory.com/thread/post/8386334) · [Sumber kejutan makro](https://www.tradingview.com/economic-calendar/)
+**Temuan eksploratif.** Lawan dengan growth dan inflasi sama-sama netral memberi +2,99R dari 22 posisi setelah penggerak masuk minggu tenang, dibanding +1,80R dari 47 posisi pada baseline semua jadwal. Varian tersebut kemudian diuji pada 2014–2021 dan hasil spesifiknya dicatat di atas. Konfirmasi tambahan dari keranjang mata uang penggerak pada minggu sebelumnya menghasilkan 66,7% searah pada 27 pasangan dan +2,31R pada delapan posisi, dengan arah dan profit lebih lemah pada sampel lebih awal. [Sumber kalender](https://www.forexfactory.com/thread/post/8386334) · [Sumber kejutan makro](https://www.tradingview.com/economic-calendar/)
 
 **Pemeriksaan pascarilis.** Bila konfirmasi 0,25% baru dihitung setelah rilis penggerak terakhir, versi tenang dengan lawan netral menghasilkan 12/23 arah benar dan −0,53R dari delapan posisi. Baseline dengan konfirmasi yang sama menghasilkan +2,21R dari 19 posisi. Hasil positif konfirmasi seluruh minggu tidak berulang. [Rincian konfirmasi setelah rilis](kalender_ekonomi_daun_merah.md#uji-penggerak-menjelang-transisi-ke-minggu-tenang)
 
