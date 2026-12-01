@@ -30,6 +30,8 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 **Status bukti.** Saat entry dekat rilis, uji historis menemukan gerak melawan posisi yang sedikit lebih besar. Hasil minggu tenang sepanjang pekan belum menunjukkan manfaat eksekusi yang konsisten. Varian penggerak baru melawan lawan netral ketat menghasilkan +4,57R dari 35 posisi pada gabungan 2014–2021 setelah aturan H4, batas satu posisi per minggu, dan biaya model diterapkan. Temuan itu memberi petunjuk untuk satu varian. Sampel, perubahan hasil antarperiode, dan definisi makro serta teknikal yang dibakukan masih membatasi jawaban atas pertanyaan pengguna. [Status, pertanyaan terbuka, dan laporan lengkap](kalender_ekonomi_daun_merah.md#status-riset-kalender)
 
+**Peta Desember 2026.** Dari pembacaan silang Forex Factory, TradingView, dan satu tambahan dari agenda resmi BOJ, GBP/NZD lolos dua sisi pada 30 November–4 Desember, EUR/JPY pada 7–11 Desember, dan hanya CHF yang lolos per mata uang pada 14–18 Desember. Minggu Natal dan Tahun Baru dicatat sebagai hasil sementara. [Peta kelima minggu dan daftar 28 pasangan](kalender_ekonomi_daun_merah.md#peta-pair-tenang-per-minggu)
+
 ### [2026-12-01] Validasi historis filter minggu tenang dengan lawan netral ketat
 
 **Pertanyaan.** Apakah penggerak baru yang kemudian memasuki minggu tenang memberi hasil eksekusi lebih baik saat lawan punya growth dan inflasi sama-sama netral? Aturan dari uji 2022–2026 dibekukan dan dijalankan pada dua periode terdahulu yang belum dipakai untuk memilih aturan.
