@@ -15,6 +15,8 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## 1. Hasil Backtest: Driver USD vs Quiet Anchor (Jan 2024 – Mar 2025)
 
+Hasil uji awal ini disimpan sebagai riwayat. Untuk penilaian strategi setelah pembatasan satu posisi per rilis, gunakan [uji H1 2020–2026](#uji-lanjutan-h1-20202026).
+
 **Sumber data & metodologi:**
 - **Kalender:** 6.195 baris historis Forex Factory (`2024-01-01` s/d `2025-04-07`) dengan label asli *High / Medium / Low Impact*, nilai `Actual` dan `Forecast`.
 - **Harga:** OHLC harian Yahoo Finance (`1d`) untuk 7 pair utama USD (`EURUSD`, `GBPUSD`, `AUDUSD`, `NZDUSD`, `USDCAD`, `USDCHF`, `USDJPY`).
@@ -51,6 +53,51 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 1. **Arah hasil mendukung konsep:** dengan aturan entry/exit yang identik, memilih **Anchor Tenang** secara konsisten mengungguli **Lawan Sibuk** (win rate lebih tinggi, total R lebih besar, drawdown lebih rendah), dan efeknya paling kuat saat Driver dibatasi hanya pada **US CPI & US NFP** (Win Rate 62,0%, +31,42R, MaxDD 6,02R).
 2. **Belum signifikan secara statistik pada level event-portfolio (`p = 0,3281`, N=41 hari):** karena banyak pair USD bergerak searah pada hari yang sama, uji per hari kejadian menunjukkan keunggulan +0,051R/event belum lolos ambang statistik konvensional. Perlu sampel lebih panjang (2022–2023 & 2025–2026) serta integrasi filter konfirmasi teknikal/risk-regime sebelum dijadikan aturan otomatis.
 3. **Catatan safe-haven:** dalam uji dengan filter mengecualikan short JPY/CHF saat kejutan USD bearish (`N=144`), performa rata-rata per trade naik tipis dari `+0,102R` menjadi `+0,108R`.
+
+### Uji lanjutan H1 2020–2026
+
+**1 Desember 2026.** Dalam periode uji terpisah (April 2025–13 November 2026), strategi yang hanya memilih lawan tenang menghasilkan **−1,53R dalam 24 posisi**. Pada 23 tanggal yang bisa dibandingkan langsung, lawan tenang menghasilkan **−0,55R**, sementara lawan sibuk **+5,37R**. Selisih sebesar **−0,257R per rilis** memiliki interval bootstrap 95% **[−0,752R, +0,296R]**. Data belum menunjukkan bahwa filter kalender memberi keunggulan atau bahwa strategi lawan tenang menghasilkan profit secara konsisten. `1R` adalah jarak risiko awal per posisi sebelum biaya.
+
+#### Hasil utama
+
+| Periode | Rilis yang bisa dibandingkan | Tenang, total / rata-rata | Sibuk, total / rata-rata | Tenang sebagai strategi mandiri |
+|---|---:|---:|---:|---:|
+| 2020–2023, sampel retrospektif tambahan | 54 | +4,99R / +0,092R | +1,34R / +0,025R | +4,40R, 57 posisi |
+| Jan 2024–Mar 2025, cakupan uji awal | 16 | −2,81R / −0,175R | −3,91R / −0,244R | −4,85R, 18 posisi |
+| **Apr 2025–13 Nov 2026, periode uji terpisah** | **23** | **−0,55R / −0,024R** | **+5,37R / +0,233R** | **−1,53R, 24 posisi** |
+| Jan 2020–13 Nov 2026, keseluruhan | 93 | +1,63R / +0,018R | +2,81R / +0,030R | −1,99R, 99 posisi |
+
+Pada periode uji terpisah, 43,5% posisi lawan tenang berakhir untung dan penurunan terbesar dari puncak hasilnya 5,47R. Lawan sibuk mencatat 56,5% dan 3,81R. Stop-loss tersentuh pada 12 dari 23 posisi lawan tenang dan 8 dari 23 posisi lawan sibuk. Untuk strategi tenang mandiri, rata-ratanya −0,064R per posisi dengan interval 95% [−0,495R, +0,417R] dan penurunan terbesar 6,45R. Uji satu sisi untuk keunggulan tenang atas sibuk menghasilkan `p = 0,840` pada periode terpisah dan `p = 0,541` untuk keseluruhan. Interval dihasilkan dari 10.000 pengambilan ulang blok kalender 28 hari pada selisih kedua posisi di rilis yang sama.
+
+| Pemeriksaan periode uji terpisah | Rilis | Tenang | Sibuk | Tenang mandiri |
+|---|---:|---:|---:|---:|
+| CPI saja | 10 | +3,49R | +3,65R | +2,51R |
+| NFP saja | 13 | −4,04R | +1,72R | −4,04R |
+| Spread 2×, slippage 0,5 pip dan tambahan biaya pendanaan 2 poin persentase per tahun | 23 | −0,97R | +2,87R | −1,96R |
+| Entry pada pembukaan H1 pertama setelah rilis, sekitar 30 menit | 22 | +0,41R | +13,61R | +1,27R |
+| Kalender hanya selama minggu rilis, posisi tetap boleh menginap sampai D+5 | 26 | +1,40R | +5,65R | −0,21R |
+
+Rincian CPI dan NFP memakai posisi yang lolos aturan portofolio gabungan, sehingga jumlah rilisnya kecil dan angka tersebut bersifat eksploratif. Uji tambahan pada Januari 2020–Februari 2022 dengan bid dan ask asli Dukascopy menghasilkan −4,85R untuk lawan tenang dan −1,43R untuk lawan sibuk pada masing-masing 32 posisi. HistData dengan spread perkiraan pada rentang yang sama menghasilkan −3,61R dan −3,03R pada masing-masing 31 posisi. Kedua sumber memberi arah hasil yang sama pada rentang itu, dengan perbedaan pemilihan pair dan besar hasil.
+
+#### Data, aturan, dan batas interpretasi
+
+- **Kalender dan sinyal.** Arsip Hanover memuat 31.155 agenda untuk delapan mata uang pada rentang uji. Dari 157 tanggal CPI atau NFP berlabel High yang tercatat, 28 berada di bawah ambang kejutan dan satu rilis (10 November 2026) memiliki jendela lima sesi yang melampaui batas harga. Arah USD mengikuti selisih actual terhadap forecast minimal 0,05 poin persentase untuk CPI m/m atau core CPI m/m berlabel High dan 25 ribu untuk NFP. Bila dua sinyal dalam rilis berbeda arah, tanggal dilewati. Seluruh 33 baris CPI/NFP pada sampel 2026 cocok dengan arsip kedua, termasuk jam UTC, actual, dan forecast. Rilis CPI bulanan yang terdampak penutupan pemerintah AS 2025 mengikuti ketersediaan seri aslinya. [Arsip Hanover](https://www.forexfactory.com/thread/post/8386334) · [CSV UTC yang digunakan](https://drive.google.com/file/d/1Nm74wfM3fs0lV4rko4NqiraBFXHOnH8z/view) · [Arsip pembanding 2026](https://github.com/janickfarrell/forfac) · [Jadwal BLS setelah penutupan pemerintah](https://www.bls.gov/bls/2025-lapse-revised-release-dates.htm)
+- **Definisi tenang dan pemilihan posisi.** Status tenang berarti nol High sejak Minggu pukul 17.00 New York sampai akhir minggu rilis dan seluruh jendela posisi yang direncanakan. Dampak Medium masih diperbolehkan. Lawan dengan setidaknya satu High menjadi pembanding. Dalam tiap kelompok, pilih satu pair dengan spread terkecil relatif terhadap ATR berdasarkan 24 batang H1 sebelum entry. Dari 128 rilis dengan horizon lengkap, 116 punya kedua kelompok dan 12 tidak punya lawan tenang yang memenuhi syarat. Sebanyak 23 dari 116 rilis dilewati di pembandingan berpasangan karena posisi sebelumnya masih terbuka di salah satu kelompok. Strategi mandiri hanya memperhitungkan posisi tenangnya sendiri.
+- **Harga dan eksekusi.** Bid M1 HistData untuk tujuh pair USD diagregasi ke H1 dari waktu sumber UTC−5 tetap. Desember 2019 dari Dukascopy digunakan untuk pemanasan ATR dan untuk menaksir ask dari median spread per pair dan jam New York sebelum periode uji. Arsip HistData yang tersedia berakhir pada 13 November 2026 untuk ketujuh pair. Entry H1 pukul 10.00 New York (sekitar 90 menit setelah rilis), SL 1× ATR(14) harian yang sudah selesai, TP 1,5× ATR, dan batas keluar D+5 sesi pada penutupan New York. Jika satu H1 menyentuh kedua batas, SL didahulukan. Stop yang dilompati gap memakai harga pembukaan yang lebih buruk. Jika harga penutupan terjadwal kosong, eksekusi menggunakan pembukaan H1 berikutnya di pair yang sama. Kasus ini terjadi sekali pada NZD/USD dalam simulasi utama, dari rilis 12 April 2023. [Spesifikasi HistData](https://www.histdata.com/f-a-q/data-files-detailed-specification/) · [Harga historis bid/ask Dukascopy](https://www.dukascopy.com/api/data/get/historical-data-export)
+- **Biaya.** Hasil memakai estimasi spread, komisi pulang-pergi 0,70 pip, slippage 0,25 pip pada entry dan exit pasar/stop, serta biaya atau kredit inap per hari berdasarkan selisih suku bunga kebijakan harian BIS dan tambahan 1 poin persentase per tahun. Model mengenakan tiga hari biaya pada Rabu, atau Kamis untuk USD/CAD. Swap aktual broker serta penyesuaian libur settlement belum tersedia dalam simulasi. [Suku bunga harian BIS](https://data.bis.org/topics/CBPOL) · [Ketentuan rollover Dukascopy](https://wiki.dukascopy.com/en/forex-cfds/account-management/rollovers)
+- **Kekuatan bukti.** Tanggal pengujian terpisah dimulai setelah periode uji awal. Tidak ada pencarian parameter optimal pada periode itu. Kalender historis bisa memuat jadwal dan label yang diperbarui setelah kejadian. Pemilihan pair menghasilkan konsentrasi USD/JPY (60 dari 93 posisi tenang pada pembandingan keseluruhan), sehingga hasil mengukur aturan pemilihan tersebut dan masih bisa dipengaruhi oleh karakter tiap mata uang.
+
+#### Reproduksi
+
+Simpan CSV UTC Hanover dan [CSV harian BIS](https://stats.bis.org/api/v1/data/WS_CBPOL/D.US+XM+GB+JP+CH+CA+AU+NZ?startPeriod=2019-12-01&endPeriod=2026-11-27&format=csv) ke direktori cache. SHA-256 CSV kalender yang dipakai adalah `b3c8436a2417c69ef3474517b93456a7a0209aa8afbc229207ed50db45f059fa`. Script menghasilkan `report.json` dan `release-audit.csv` dengan setiap rilis, pair terpilih, sebab keluar, biaya, dan hasil.
+
+```powershell
+python scripts/download_quiet_anchor_histdata.py .cache/quiet-anchor/histdata
+python scripts/download_quiet_anchor_prices.py .cache/quiet-anchor/prices --through-month 2019-12-01
+python -X utf8 scripts/backtest_quiet_anchor.py .cache/quiet-anchor/ff-hanover.csv .cache/quiet-anchor/histdata .cache/quiet-anchor/prices .cache/quiet-anchor/bis-rates.csv --out .cache/quiet-anchor/final
+```
+
+Untuk memeriksa silang sumber harga, unduh Dukascopy hingga Februari 2022 lalu tambahkan `--verify-dukascopy-through 2022-02-28`. Python memerlukan zona waktu IANA `America/New_York`. Arsip harga dan kalender mentah tinggal di cache lokal.
 
 ---
 

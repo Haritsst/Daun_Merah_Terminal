@@ -28,7 +28,9 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 **Pertanyaan.** Apakah memasangkan mata uang pemicu kejutan makro (**Driver**) dengan mata uang yang bebas jadwal *High-Impact* di minggu tersebut (**Quiet Anchor**) memberi hasil lebih bersih daripada melawan mata uang yang sama-sama sibuk kalender?
 
-**Temuan utama.** Uji mekanis 15 bulan (`Jan 2024 – Mar 2025`, 6.195 event Forex Factory + OHLC harian Yahoo Finance 7 pair USD, entry `D0 Close`, SL `1x ATR14`, TP `1,5x ATR14`, max hold 5 hari, potong 1,5 pip spread):
+**Temuan lanjutan.** Simulasi H1 2020–2026 memakai satu pair per rilis CPI atau NFP, dengan biaya transaksi dan pendanaan yang dimodelkan. Pada periode terpisah April 2025–13 November 2026, strategi tenang mandiri menghasilkan −1,53R dari 24 posisi. Pada 23 rilis yang sama, tenang −0,55R dan sibuk +5,37R. Selisih rata-rata −0,257R per rilis memiliki interval 95% [−0,752R, +0,296R]. Varian biaya lebih tinggi, entry lebih cepat, dan definisi minggu yang lebih longgar juga gagal menunjukkan keunggulan filter. Besaran spread dan swap historis tetap bergantung pada model biaya. [Rincian metode, sumber, dan hasil H1](kalender_ekonomi_daun_merah.md#uji-lanjutan-h1-20202026)
+
+**Hasil awal sebagai pembanding.** Uji mekanis 15 bulan (`Jan 2024 – Mar 2025`, 6.195 event Forex Factory + OHLC harian Yahoo Finance 7 pair USD, entry `D0 Close`, SL `1x ATR14`, TP `1,5x ATR14`, max hold 5 hari, potong 1,5 pip spread):
 - Semua kejutan USD (CPI, NFP, ISM, Retail; 46 hari bersih): **Anchor Tenang** (`N=159`, win 50,9%, `+21,04R`, `+0,132R/trade`) mengungguli **Lawan Sibuk** (`N=128`, win 46,9%, `+1,79R`, `+0,014R/trade`).
 - Khusus **US CPI & NFP** saja: **Anchor Tenang** (`N=71`, win 62,0%, **`+31,42R`**, MaxDD `6,02R`) jauh lebih kuat daripada **Lawan Sibuk** (`N=41`, win 61,0%, `+11,35R`, MaxDD `8,22R`).
 - **Batas statistik:** Pada level portfolio `1R/hari kejadian` (`N=41` hari), selisih keunggulan `+0,051R/event` memberi one-sided `p = 0,3281` — arah konsisten unggul, tetapi belum signifikan secara statistik karena ukuran sampel 15 bulan masih kecil.
