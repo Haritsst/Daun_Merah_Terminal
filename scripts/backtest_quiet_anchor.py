@@ -166,10 +166,22 @@ def spread_profile(bars, pair):
     return {hour: statistics.median(values) for hour, values in by_hour.items()}
 
 
-def read_histdata(root, pair, last_day, profile, warmup):
-    archives = [root / f"{pair}-{year}.zip" for year in range(START.year, last_day.year)]
-    archives += [root / f"{pair}-{last_day.year}{month:02}.zip" for month in range(1, last_day.month + 1)]
-    first_hour = datetime.combine(START, time(), UTC)
+def histdata_archives(root, pair, first_day, last_day):
+    archives = []
+    for year in range(first_day.year, last_day.year + 1):
+        annual = root / f"{pair}-{year}.zip"
+        if annual.is_file():
+            archives.append(annual)
+            continue
+        first_month = first_day.month if year == first_day.year else 1
+        last_month = last_day.month if year == last_day.year else 12
+        archives.extend(root / f"{pair}-{year}{month:02}.zip" for month in range(first_month, last_month + 1))
+    return archives
+
+
+def read_histdata(root, pair, last_day, profile, warmup, first_day=START):
+    archives = histdata_archives(root, pair, first_day, last_day)
+    first_hour = datetime.combine(first_day, time(), UTC)
     last_hour = settlement(last_day)
     bid = {at: bid_bar for at, (bid_bar, _) in warmup.items() if at < first_hour}
     for archive in archives:

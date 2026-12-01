@@ -16,8 +16,9 @@ import subprocess
 from zoneinfo import ZoneInfo
 
 from backtest_quiet_anchor import (
+    START as PRICE_START,
     DAY, FX_CURRENCIES, HOUR, HOLDOUT, NEW_YORK, UTC, advance_sessions, daily_atr,
-    fill_exit, funding_cost, infer, read_calendar, read_histdata, read_policy_rates, rollovers,
+    fill_exit, funding_cost, histdata_archives, infer, read_calendar, read_histdata, read_policy_rates, rollovers,
     settlement, summary,
 )
 from download_quiet_anchor_prices import PAIRS as USD_PAIRS
@@ -44,8 +45,8 @@ RULES = ("unfiltered", "quiet_week", "release_buffer", "both_filters", "global_r
 JAKARTA = ZoneInfo("Asia/Jakarta")
 
 
-def make_weeks(last_day):
-    week = START
+def make_weeks(last_day, first_monday=START):
+    week = first_monday
     while week + 4 * DAY <= last_day:
         yield week
         week += 7 * DAY
@@ -124,17 +125,17 @@ def near_release(event_times, entry):
     return index < len(event_times) and event_times[index] <= entry + BUFFER
 
 
-def cached_bids(root, cache, pair, last_day):
-    files = [root / f"{pair}-{year}.zip" for year in range(2020, last_day.year)]
-    files += [root / f"{pair}-{last_day.year}{month:02}.zip" for month in range(1, last_day.month + 1)]
+def cached_bids(root, cache, pair, last_day, first_day=PRICE_START):
+    files = histdata_archives(root, pair, first_day, last_day)
     fingerprint = [(p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in files]
-    key = hashlib.sha256(repr((last_day, fingerprint)).encode()).hexdigest()[:20]
+    bounds = (last_day, fingerprint) if first_day == PRICE_START else (first_day, last_day, fingerprint)
+    key = hashlib.sha256(repr(bounds).encode()).hexdigest()[:20]
     saved = cache / f"{pair}-{key}.csv.gz"
     if saved.exists():
         with gzip.open(saved, "rt", encoding="utf-8", newline="") as source:
             return {datetime.fromisoformat(at): tuple(map(float, fields))
                     for at, *fields in csv.reader(source)}
-    quotes = read_histdata(root, pair, last_day, dict.fromkeys(range(24), 0), {})
+    quotes = read_histdata(root, pair, last_day, dict.fromkeys(range(24), 0), {}, first_day)
     bids = {at: bid for at, (bid, _) in quotes.items()}
     partial = saved.with_suffix(".part")
     with gzip.open(partial, "wt", encoding="utf-8", newline="") as target:

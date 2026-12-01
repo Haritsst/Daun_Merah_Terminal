@@ -206,6 +206,50 @@ python -X utf8 scripts/backtest_quiet_transition.py .cache/quiet-anchor .cache/m
 
 Output lokal `transition_audit.csv` mencatat tanggal, nama rilis, penggerak, lawan, dan hasil tiap pair. `report.json` memuat perbandingan, ukuran sampel, dan cek sensitivitas.
 
+### Validasi netral ketat pada 2018–2021
+
+Uji terpisah ini membekukan aturan yang dipilih dari riset 2022–2026. Sampel validasi berisi 208 minggu pada **8 Januari 2018–31 Desember 2021** dan 28 pair. Kejutan penggerak harus sudah jelas pada tiga sesi terakhir minggu sebelumnya. Lawan harus memenuhi batas growth dan inflasi masing-masing ±0,15 serta bebas dari penggerak jelas. Syarat entry H4, penutupan, serta prioritas satu posisi per minggu sama seperti uji transisi. Kalender tenang berarti mata uang penggerak punya nol High Impact selama minggu target. Pembanding mencakup kandidat yang sama di semua status kalender. Setiap minggu ketika filter melewatkan kesempatan baseline tetap dihitung sebagai 0R untuk menilai manfaat tambahan filter.
+
+Periode ini belum dipakai untuk memilih versi netral ketat. Syarat pembacaan yang ditetapkan sebelum penghitungan adalah minimal 30 posisi pada filter, hasil bersih positif pada biaya standar dan biaya tinggi, serta batas bawah interval 95% selisih per kesempatan di atas nol. Cek tambahan membagi 2018–2019 dan 2020–2021 serta mengeluarkan satu mata uang penggerak secara bergiliran.
+
+TradingView menyediakan 50.484 baris mentah sejak Desember 2016 untuk pemanasan dan periode uji. Normalisasi menghasilkan 6.192 rilis. Sebanyak 29 identitas rilis yang bentrok dikeluarkan oleh normalizer yang sama. Harga M1 HistData memakai arsip tahunan, dengan suku bunga kebijakan harian dari BIS. Nilai aktual dan konsensus adalah snapshot historis. Spread dan rollover tetap memakai model biaya. [TradingView Economic Calendar](https://www.tradingview.com/economic-calendar/) · [Spesifikasi HistData](https://www.histdata.com/f-a-q/data-files-detailed-specification/) · [Suku bunga BIS](https://data.bis.org/topics/CBPOL)
+
+```powershell
+node scripts/rebuild_macro_foundation.js --as-of=2021-12-31T23:59:59Z --dir=.cache/quiet-anchor/macro-replication --fetch
+python -X utf8 scripts/validate_quiet_transition.py .cache/quiet-anchor .cache/quiet-anchor/macro-replication/normalized.json .cache/quiet-anchor/transition-replication
+```
+
+Validasi memerlukan arsip tahunan HistData 2018–2021 untuk seluruh 28 pair dan `bis-rates-replication.csv` dengan kolom `FREQ,REF_AREA,TIME_PERIOD,OBS_VALUE`. Seri BIS harian yang dipakai adalah US, XM, GB, JP, CH, CA, AU, NZ, dari September 2017 sampai Desember 2021. Skrip menyimpan kandidat ke `replication_audit.csv` dan ringkasan ke `report.json`.
+
+| Biaya pada 2018–2021 | Penggerak masuk minggu tenang | Baseline semua jadwal | Selisih per kesempatan, interval 95% |
+|---|---:|---:|---:|
+| Standar | +1,56R dari 18 posisi | −3,34R dari 33 posisi | +0,148R [−0,015R, +0,315R] |
+| Lebih tinggi | +1,07R dari 18 posisi | −4,09R dari 33 posisi | +0,156R [−0,007R, +0,324R] |
+
+Pada biaya standar, 2018–2019 memberi +0,06R dari 13 posisi dan 2020–2021 memberi +1,50R dari 5 posisi. Selisih relatif tetap positif saat tiap mata uang penggerak dikeluarkan secara bergiliran. Posisi filter menyentuh stop pada 2 dari 18 posisi, sementara baseline pada 7 dari 33. Dua syarat tetap belum lolos di sampel ini, yaitu jumlah posisi minimal 30 dan interval yang seluruhnya berada di atas nol.
+
+### Pembanding historis tambahan 2014–2017
+
+Periode 6 Januari 2014–29 Desember 2017 ditambahkan setelah melihat bahwa validasi pertama hanya menghasilkan 18 posisi. Aturan seleksi dan skenario biaya tetap sama. Penggabungan 2014–2021 berguna untuk deskripsi lintas periode, dengan interval yang belum memperhitungkan keputusan menambah sampel setelah melihat hasil 2018–2021. Untuk estimasi pendanaan JPY, seri harian BIS baru tersedia mulai 21 September 2016. Bagian sebelum tanggal tersebut memakai seri call rate overnight harian BOJ sebagai proksi pendanaan JPY. Seri proksi ini hanya memengaruhi estimasi swap karena skor netral memakai data pertumbuhan dan inflasi. [Dokumentasi BIS](https://www.bis.org/pages/statistics/cbpol-doc.pdf#page=6) · [Call rate harian BOJ](https://www.stat-search.boj.or.jp/ssi/mtshtml/fm01_d_1_en.html)
+
+```powershell
+node scripts/rebuild_macro_foundation.js --as-of=2017-12-31T23:59:59Z --dir=.cache/quiet-anchor/macro-replication-early --fetch
+python -X utf8 scripts/validate_quiet_transition.py .cache/quiet-anchor .cache/quiet-anchor/macro-replication-early/normalized.json .cache/quiet-anchor/transition-replication-early --cohort 2014-2017 --rates .cache/quiet-anchor/bis-rates-replication-early-complete.csv --pool-with .cache/quiet-anchor/transition-replication/replication_audit.csv
+```
+
+| Periode | Filter minggu tenang, biaya standar | Baseline semua jadwal, biaya standar | Filter dengan biaya lebih tinggi |
+|---|---:|---:|---:|
+| 2014–2015 | +5,62R / 7 posisi | +2,01R / 25 posisi | +5,46R |
+| 2016–2017 | −2,61R / 10 posisi | −4,21R / 30 posisi | −2,81R |
+| **2014–2017** | **+3,01R / 17 posisi** | **−2,20R / 55 posisi** | **+2,64R** |
+| 2018–2019 | +0,06R / 13 posisi | −1,91R / 23 posisi | −0,26R |
+| 2020–2021 | +1,50R / 5 posisi | −1,42R / 10 posisi | +1,34R |
+| **2014–2021, gabungan deskriptif** | **+4,57R / 35 posisi** | **−5,54R / 88 posisi** | **+3,72R** |
+
+Pada 2014–2017, tambahan hasil filter terhadap baseline adalah +0,095R per minggu dengan kesempatan, dengan interval 95% [−0,023R, +0,229R]. Selisih tetap positif jika masing-masing mata uang penggerak dikeluarkan bergiliran. Pada gabungan 416 minggu, ada 88 minggu dengan kesempatan baseline. Selisih per kesempatan adalah **+0,115R [ +0,016R, +0,218R ]** dengan biaya standar dan **+0,132R [ +0,032R, +0,237R ]** dengan biaya lebih tinggi. Baseline biaya tinggi menghasilkan −7,93R. Stop tersentuh pada **4/35** posisi filter dan **15/88** posisi baseline pada biaya standar. Arah mingguan sejalan pada **37/62 (59,7%)** saat penggerak tenang dan **65/135 (48,1%)** saat penggerak memiliki High Impact.
+
+Hasil positif pada dua periode empat tahunan menguatkan hipotesis yang sudah dibakukan. Secara terpisah, tiap periode masih memiliki interval yang melintasi nol. Keuntungan pada 2014–2017 sebagian besar muncul pada 2014–2015, dan ada periode rugi 2016–2017. Maka temuan ini mendukung penggunaan netral ketat sebagai kandidat filter riset, dengan validasi lanjutan terkait konsistensi periode dan biaya transaksi riil. Sampel lama hanya menyediakan sekitar empat posisi lolos per tahun pada 28 pair.
+
 ---
 
 ## 2. Kalender Ekonomi Ke Depan: Minggu Tenang (Bebas High-Impact)

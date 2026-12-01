@@ -24,6 +24,12 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## Riset Aktif
 
+### [2026-12-01] Validasi historis filter minggu tenang dengan lawan netral ketat
+
+**Pertanyaan.** Apakah penggerak baru yang kemudian memasuki minggu tenang memberi hasil eksekusi lebih baik saat lawan punya growth dan inflasi sama-sama netral? Aturan dari uji 2022–2026 dibekukan dan dijalankan pada dua periode terdahulu yang belum dipakai untuk memilih aturan.
+
+**Hasil.** Pada 2018–2021 filter memberi +1,56R dari 18 posisi versus −3,34R dari 33 kesempatan baseline. Pada 2014–2017 filter memberi +3,01R dari 17 posisi versus −2,20R dari 55 kesempatan baseline. Gabungan deskriptif 2014–2021 memberi +4,57R dari 35 posisi, atau +3,72R dengan biaya lebih tinggi. Selisih standar terhadap baseline +0,115R per kesempatan dengan interval 95% [+0,016R, +0,218R]. Interval tiap periode terpisah masih melintasi nol. Periode 2016–2017 mencatat rugi absolut. Pooling ditambahkan setelah validasi pertama menghasilkan sedikit posisi, sehingga interval gabungan tidak dipakai sebagai uji konfirmasi tunggal. [Laporan validasi](kalender_ekonomi_daun_merah.md#validasi-netral-ketat-pada-20182021)
+
 ### [2026-12-01] Kelanjutan penggerak makro ke minggu tenang
 
 **Pertanyaan.** Apakah kejutan makro yang jelas di tiga sesi terakhir minggu sebelumnya berlanjut ketika mata uang itu masuk minggu tanpa High Impact dan mata uang lawannya netral atau jelas berlawanan?

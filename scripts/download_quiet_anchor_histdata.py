@@ -55,12 +55,20 @@ def fetch(root, pair, year, month=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
+    parser.add_argument("--first-year", type=int, default=2020)
+    parser.add_argument("--last-full-year", type=int)
     parser.add_argument("--last-month", default=date(2026, 11, 1), type=date.fromisoformat)
     parser.add_argument("--pairs", nargs="+", default=PAIRS, metavar="PAIR")
     args = parser.parse_args()
     args.root.mkdir(parents=True, exist_ok=True)
-    periods = [(year, None) for year in range(2020, args.last_month.year)]
-    periods.extend((args.last_month.year, month) for month in range(1, args.last_month.month + 1))
+    if args.last_full_year is not None:
+        periods = [(year, None) for year in range(args.first_year, args.last_full_year + 1)]
+    else:
+        periods = [(year, None) for year in range(args.first_year, args.last_month.year)]
+        if args.first_year <= args.last_month.year:
+            periods.extend((args.last_month.year, month) for month in range(1, args.last_month.month + 1))
+    if not periods:
+        parser.error("the requested period is empty")
     pairs = list(dict.fromkeys(pair.upper() for pair in args.pairs))
     if any(not re.fullmatch(r"[A-Z]{6}", pair) for pair in pairs):
         parser.error("each pair must be a six-letter FX symbol")

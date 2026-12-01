@@ -15,6 +15,7 @@ import statistics
 import subprocess
 
 from backtest_quiet_anchor import (
+    START as PRICE_START,
     DAY, HOUR, HOLDOUT, UTC, advance_sessions, daily_atr,
     infer, read_calendar, read_policy_rates, settlement, summary, surprise,
 )
@@ -174,8 +175,8 @@ def build_candidates(weeks, scores, releases, counts, basket):
     return candidates
 
 
-def evaluate_pair(pair, source, candidates, rates, high, weekly_prices):
-    bids = cached_bids(source / "histdata", source / "h1", pair, LAST_DAY)
+def evaluate_pair(pair, source, candidates, rates, high, weekly_prices, first_day=PRICE_START, last_day=LAST_DAY):
+    bids = cached_bids(source / "histdata", source / "h1", pair, last_day, first_day)
     hours = sorted(bids)
     funded = {at: (bar, bar) for at, bar in bids.items()}
     atr = daily_atr(funded)
@@ -186,7 +187,12 @@ def evaluate_pair(pair, source, candidates, rates, high, weekly_prices):
     for sample in candidates:
         week = sample["week"]
         direction = sample["trade_direction"]
-        raw_return = weekly_prices.get((week, pair))
+        if weekly_prices is None:
+            opened, closed = market_time(week, 8), settlement(week + 4 * DAY) - HOUR
+            raw_return = (100 * math.log(bids[closed][3] / bids[opened][0])
+                          if opened in bids and closed in bids else None)
+        else:
+            raw_return = weekly_prices.get((week, pair))
         output = {**sample, "signed_week_pct": None if raw_return is None else raw_return * direction,
                   "entry_utc": None, "net_r": None, "adverse_first_4h_r": None,
                   "stopped": None, "stop_then_recovered": None}
@@ -198,7 +204,8 @@ def evaluate_pair(pair, source, candidates, rates, high, weekly_prices):
                     or technical.get(h4_close, {}).get("trend") != direction):
                 continue
             expiry = settlement(advance_sessions(day, 1))
-            cost = 2 if sample["variant"] in ("higher_cost", "prior_basket_confirmed_high_cost") else 1
+            cost = 2 if sample["variant"] in ("higher_cost", "prior_basket_confirmed_high_cost",
+                                               "strict_neutral_high_cost") else 1
             path = trade_path(pair, bids, hours, funded, entry, expiry, direction, atr[atr_days[index - 1]], rates, cost)
             if path is not None:
                 net, adverse, stopped, recovered = path
