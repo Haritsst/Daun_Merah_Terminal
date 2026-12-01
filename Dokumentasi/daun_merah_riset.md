@@ -24,6 +24,14 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## Riset Aktif
 
+### [2026-12-01] Kelanjutan penggerak makro ke minggu tenang
+
+**Pertanyaan.** Apakah kejutan makro yang jelas di tiga sesi terakhir minggu sebelumnya berlanjut ketika mata uang itu masuk minggu tanpa High Impact dan mata uang lawannya netral atau jelas berlawanan?
+
+**Hasil.** Pada 28 pair selama periode uji terpisah April 2025–November 2026, penggerak yang masuk minggu tenang searah pada 56/102 pengamatan dengan lawan netral. Pembanding dengan High Impact 81/175. Selisih gerak setelah pencocokan pair, penggerak, arah, dan tahun adalah −0,092 poin persentase. Model H4 dengan minggu tenang −2,37R pada 28 posisi. Hasil lawan jelas berlawanan terlalu terbatas untuk menyimpulkan penambahan manfaat dari kalender. [Laporan metode dan hasil](kalender_ekonomi_daun_merah.md#uji-penggerak-menjelang-transisi-ke-minggu-tenang)
+
+**Temuan eksploratif.** Lawan dengan growth dan inflasi sama-sama netral memberi +2,99R dari 22 posisi setelah penggerak masuk minggu tenang, dibanding +1,80R dari 47 posisi pada baseline semua jadwal. Konfirmasi tambahan dari keranjang mata uang penggerak pada minggu sebelumnya menghasilkan 66,7% searah pada 27 pasangan dan +2,31R pada delapan posisi, tetapi arah dan profit melemah pada sampel lebih awal. Kedua pola masih membutuhkan sampel independen. [Sumber kalender](https://www.forexfactory.com/thread/post/8386334) · [Sumber kejutan makro](https://www.tradingview.com/economic-calendar/)
+
 ### [2026-12-01] Kalender sebagai filter waktu untuk setup makro dan teknikal
 
 **Pertanyaan.** Apakah minggu tenang memperkuat hubungan makro-harga atau memperbaiki waktu masuk setelah arah makro dan setup H4 terbentuk?

@@ -170,6 +170,42 @@ python -X utf8 scripts/backtest_quiet_calendar.py .cache/quiet-anchor .cache/mac
 
 ---
 
+## Uji penggerak menjelang transisi ke minggu tenang
+
+**1 Desember 2026.** Uji ini mencari penggerak baru menjelang penutupan minggu sebelumnya, lalu mengukur kelanjutan geraknya pada minggu berikutnya. Cakupan mencakup 28 pair dari delapan mata uang, dengan riwayat kalender dan harga 2022–6 November 2026. Periode uji terpisah dimulai April 2025. Yang dikategorikan tenang adalah **mata uang penggerak itu sendiri**, yaitu nol High Impact pada minggu berikutnya.
+
+### Hasil periode uji terpisah
+
+| Makro lawan | Jadwal penggerak sesudah munculnya driver | Harga pekan berikut searah | Rata-rata gerak bertanda | Posisi H4 | Hasil bersih |
+|---|---|---:|---:|---:|---:|
+| Netral | Tenang | 56/102 (54,9%) | +0,051% | 28 | −2,37R |
+| Netral | Ada High Impact | 81/175 (46,3%) | −0,119% | 37 | +1,21R |
+| Netral | Semua jadwal sebagai baseline | 137/277 (49,5%) | −0,057% | 58 | −0,82R |
+| Netral | Kedua sisi tenang | 31/54 (57,4%) | +0,033% | 23 | +0,74R |
+| Jelas berlawanan | Tenang | 7/12 (58,3%) | −0,058% | 6 | −0,45R |
+| Jelas berlawanan | Ada High Impact | 21/36 (58,3%) | +0,007% | 20 | +2,45R |
+
+Untuk lawan netral, hasil arah awal lebih sering sesuai saat penggerak masuk minggu tenang. Setelah mencocokkan pair, mata uang penggerak, arah penggerak, dan tahun, selisih rata-rata gerak bertanda adalah **−0,092 poin persentase** pada 34 kelompok pembanding dengan bobot 38 observasi. Sebelum periode uji terpisah, penggerak tenang searah pada **45,0%** observasi dan penggerak dengan High searah pada **53,2%**. Filter tenang pada model utama mengubah hasil setelah biaya sebesar **−0,027R per minggu dengan kesempatan H4**, dengan interval bootstrap 95% [−0,165R, +0,111R].
+
+Ada pola eksploratif ketika **keranjang mata uang penggerak sudah bergerak searah minimal 0,25% pada minggu sebelumnya**. Terhadap lawan netral, penggerak yang lalu masuk minggu tenang searah pada **18 dari 27 observasi (66,7%)**, berasal dari **8 kejadian penggerak-minggu**, dengan hasil H4 **+2,31R dari 8 posisi**. Baseline spesifikasi konfirmasi yang sama mencatat **−1,35R dari 27 posisi**. Selisihnya masih tidak pasti, yaitu +0,135R per minggu [−0,121R, +0,401R]. Pada periode lebih awal, versi minggu tenang dengan konfirmasi harga mencatat 50,0% arah benar dan −0,66R dari 15 posisi. Konfirmasi keranjang memakai perubahan selama minggu sebelumnya sehingga bisa ikut menangkap gerak yang terjadi sebelum rilis penggerak.
+
+Pada cek tambahan **netral ketat**, growth dan inflasi lawan masing-masing harus berada dalam ±0,15, dengan syarat lawan tetap bebas dari penggerak baru yang jelas. Ketika penggerak masuk minggu tenang, 24 dari 43 observasi (55,8%) bergerak searah. Hasilnya **+2,99R dari 22 posisi dan satu stop-loss**, dibanding **+1,80R dari 47 posisi dan sembilan stop-loss** pada baseline semua jadwal dengan definisi netral yang sama. Selisih per kesempatan mingguan +0,025R dengan interval 95% [−0,143R, +0,204R]. Di periode lebih awal, filter yang sama memberi +1,81R dari 21 posisi, sementara baseline semua jadwal memberi −2,58R dari 40 posisi. Versi konfirmasi keranjang pada biaya lebih tinggi memberi +1,99R di delapan posisi periode uji. Pemeriksaan ini masih eksploratif dan memakai arsip historis yang sama.
+
+### Definisi dan cara mengulang
+
+- **Penggerak jelas.** Ambil tiga sesi terakhir minggu sebelumnya. Rilis ekonomi terstandar dari modul makro Daun Merah harus punya satu kejutan minimal 1,50 simpangan baku kesalahan historis, atau kejutan searah minimal 0,75 dari dua keluarga data. Keputusan suku bunga High Impact yang berbeda minimal 12,5 bps dari konsensus titik juga lolos. Abaikan definisi konsensus berbentuk rentang atau ketaksamaan. Bila ada kejutan material dari arah sebaliknya, mata uang tidak diberi penggerak jelas. Arah dibekukan sebelum minggu target dibuka. [Arsip TradingView](https://www.tradingview.com/economic-calendar/) · [Arsip Forex Factory](https://www.forexfactory.com/thread/post/8386334)
+- **Lawan dan hasil arah.** Lawan netral punya skor gabungan growth dan inflasi antara −0,15 sampai +0,15 serta tanpa penggerak baru yang jelas pada jendela sebelumnya. Lawan jelas berlawanan punya penggerak baru yang berlawanan atau skor makro minimal 0,30 ke arah berlawanan. Bila dua sisi sama-sama memenuhi syarat sebagai penggerak satu pair, ambil yang paling kuat berdasarkan kejutan, jumlah keluarga data, waktu rilis, dan nama mata uang. Detail ini ditentukan tanpa mengacu pada kalender minggu target atau hasil harga. Bandingkan harga pembukaan Senin pukul 08.00 New York dengan penutupan Jumat. Setiap pair-minggu dihitung sekali per varian. Gerak harga bertanda positif berarti sesuai arah penggerak.
+- **Eksekusi.** Coba entry Senin dan Selasa pukul 08.00 New York, dengan konfirmasi H4 yang sama seperti uji sebelumnya. Lewati satu jam di sekitar High Impact kedua sisi. Batas keluar sesi berikutnya, SL 1× ATR(14) harian dan TP 1,5× ATR. Jika beberapa setup lolos, ambil maksimal satu posisi per minggu per aturan, dengan prioritas waktu dan kekuatan penggerak. Skema spread, slippage, komisi, dan rollover sama dengan uji kalender sebelumnya.
+- **Batas dan cek tambahan.** Ulangi dengan seluruh minggu sebelumnya dan biaya lebih tinggi. Netral ketat dan biaya lebih tinggi pada versi konfirmasi harga dicek setelah melihat hasil awal. Kalender adalah arsip jadwal historis dan skor aktual versus konsensus berasal dari snapshot vendor. Simulasi belum mencakup perubahan panduan bank sentral yang hanya disampaikan secara lisan. Stop dan swap memakai asumsi penelitian. Beberapa pair dapat berbagi mata uang penggerak dan minggu, sehingga 102 observasi pair pada skenario utama hanya mewakili 32 kejadian penggerak-minggu. Statistik per minggu memakai blok 28 hari. [Literatur reaksi FX terhadap rilis makro](https://www.aeaweb.org/articles?id=10.1257%2F000282803321455151)
+
+```powershell
+python -X utf8 scripts/backtest_quiet_transition.py .cache/quiet-anchor .cache/macro-foundation-v2/normalized.json .cache/quiet-anchor/macro-final .cache/quiet-anchor/transition-final
+```
+
+Output lokal `transition_audit.csv` mencatat tanggal, nama rilis, penggerak, lawan, dan hasil tiap pair. `report.json` memuat perbandingan, ukuran sampel, dan cek sensitivitas.
+
+---
+
 ## 2. Kalender Ekonomi Ke Depan: Minggu Tenang (Bebas High-Impact)
 
 **Diperbarui:** 1 Desember 2026 (seluruh waktu dalam **WIB / UTC+7**).
