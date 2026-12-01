@@ -437,6 +437,15 @@ Pencarian metadata dilakukan langsung melalui Scopus API proyek: 145 hasil Trend
 
 **Implikasi untuk Daun Merah.** Berguna untuk menafsirkan kondisi kredit global. Hasil kurs berasal dari estimasi panel kuartalan dan tidak memberikan estimasi tersendiri untuk IDR, pair mayor, atau horizon intraday. Hubungan dengan indeks dolar luas pada Gambar 1 adalah korelasi deskriptif. Lihat [catatan riset penerapan](daun_merah_riset.md#2026-11-30-kredit-bank-global-sebagai-konteks-risk-regime).
 
+## Konfluensi level: sumber dan batasnya (diverifikasi 1 Desember 2026)
+
+| Paper | Tipe | Temuan inti |
+|---|---|---|
+| [Carol Osler (2000), "Support for Resistance: Technical Analysis and Intraday Exchange Rates", FRBNY Economic Policy Review 6(2)](https://www.newyorkfed.org/research/epr/00v06n2/0007osle.html) | Method/Constraint | Menguji level support/resistance yang dijual enam firma FX, dibandingkan dengan level artifisial. Level tersebut membantu memprediksi interupsi tren intraday, tetapi kekuatannya berbeda antar pair dan antar firma. Level yang **disetujui dua firma atau lebih** dibandingkan terpisah dengan level dari satu firma. |
+| [Carol L. Osler (2003), "Currency Orders and Exchange Rate Dynamics: An Explanation for the Predictive Success of Technical Analysis", Journal of Finance 58(5), 1791-1819](https://onlinelibrary.wiley.com/doi/full/10.1111/1540-6261.00588) | Method/Application | Data order stop-loss dan take-profit satu bank besar: order TP mengelompok di angka bulat, order SL mengelompok sedikit di luar angka bulat. Ini menjelaskan kenapa harga bisa berbalik di level dan bergerak cepat setelah level ditembus. |
+
+**Implikasi untuk Daun Merah.** Literatur mendukung **adanya** efek level dan mendukung gagasan bahwa banyak sumber yang setuju lebih baik daripada satu sumber — itu dasar paling dekat untuk fitur zona konfluensi. Yang tidak didukung literatur: bobot spesifik proyek (toleransi `0,35x ATR`, tambahan `+0,25` per sentuhan, expiry `0,5`, batas 3 zona) dan klaim bahwa zona berskor lebih tinggi lebih sering ditahan. Backtest internal sendiri belum menemukan beda signifikan (permutation p=1,000; Wilcoxon p=0,891 pada 2026-07-22), dengan n kontrol hanya 7 sentuh. Karena itu hasil literature ini dipakai sebagai alasan fitur **ada**, bukan sebagai bukti bobotnya benar. Catatan audit: `daun_merah_riset.md` entri 1 Desember 2026.
+
 ## Cara pakai file ini
 
 Sebelum memulai riset/fitur makro baru di Daun Merah:

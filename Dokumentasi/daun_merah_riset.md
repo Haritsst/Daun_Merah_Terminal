@@ -24,6 +24,61 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## Riset Aktif
 
+### [2026-12-01] Audit dasar bukti angka dan ambang di seluruh fitur
+
+**Pertanyaan.** Apakah setiap fitur punya dasar penelitian, atau semua estimasi dan ukurannya hanya asumsi? Audit baca-kode saja (tidak ada perubahan aplikasi). Bacaan: `api/_auto_entry_guard.js`, `api/risk-regime.js`, `api/_cb_shock.js`, `api/_macro_surprise.js`, `api/_smart_bias.js`, `api/rate-path.js`, `api/real-yields.js`, `api/correlations.js`, `api/_levels.js`, `api/_position_review.js`, `api/admin.js` (`_confluenceZones`), `index.html` (`FUND_SCORE_RULES`, `FUND_IND_IMPORTANCE`, `fundRecencyWeight`, tier keyakinan), `scripts/backtest_confluence.js`.
+
+**Kesimpulan singkat.** Tidak semuanya asumsi, tapi tidak semuanya berbasis penelitian. Pola yang sebenarnya berlaku: (1) **metode**-nya sering punya dasar literatur, (2) **angkanya** hampir selalu pilihan manual, (3) hanya jalur auto-entry yang punya mesin pengukur untuk membuktikan angkanya benar atau salah; fitur tampilan tidak punya.
+
+#### A. Punya dasar (literatur atau terukur dari data)
+
+| Komponen | Dasar | Batas |
+|---|---|---|
+| Perbandingan actual vs consensus di kalender, macro surprise terstandardisasi | Andersen dkk. (2003); Scotti (2016); catatan Fed/ECB tentang surprise dibagi simpangan baku error | Yang dibuktikan adalah reaksi di sekitar rilis, bukan bahwa rerata surprise 180 hari memprediksi minggu depan |
+| `MIN_PRIOR_ERRORS=12`, winsor `MAX_ABS_SURPRISE=3`, dedupe family | Guard implementasi yang transparan | Bukan angka dari paper; half-life 45 hari juga pilihan |
+| Cutoff kategorikal Risk Regime | Diperiksa terhadap distribusi VIX/MOVE 10 tahun (2026-06-22) | 15/20/25 dan 90/100/130 tetap konvensi; HY 15 bps/2 hari ditandai belum terkalibrasi di komentar kode |
+| Jam eksekusi auto-entry 08:15/13:15 UTC | Andersen & Bollerslev (1997); Ito & Hashimoto (2006) | Validasi jendela likuiditas, bukan bukti edge |
+| Gate B, Gate D, sikap anti filter-stacking | Varma (2025); Moreira & Muir (2017); Zhao, Ledoit & Jiang (2023); Subrahmanyam (1994) | Semua menguji konteks portofolio/exit, bukan FX retail 4 pair; ambang R-nya sendiri heuristik |
+| AATAS: kode yang menggerbang, isolasi data, urutan makro-teknikal, handoff JSON | Shi dkk. (2023); Chen dkk. (2024); Huang dkk. (2024); Wu dkk. (2024); Schall dkk. (2026) | Mengunci arah tanpa hipotesis tandingan justru bertentangan dengan temuan sycophancy/confirmation bias |
+| Labour Market Assessment (hitung kesepakatan, bukan bobot) | Giannone dkk. (2008) untuk nowcasting; forecast combination puzzle untuk simple average | Label "konteks, bukan sinyal" sudah ada di UI |
+| Zona konfluensi (S/R, fib, pivot, swing, SMA, expiry) | Osler (2000, NY Fed EPR) menemukan level S/R memang memprediksi interupsi tren intraday, dan level yang **disetujui beberapa firma** lebih baik dari level satu firma; Osler (2001/2003) menjelaskan mekanismenya lewat pengelompokan order TP/SL | Backtest internal sendiri: bounce skor tinggi 55% vs rendah 57%, permutation p=1,000 dan Wilcoxon p=0,891 (2026-07-22) — **belum signifikan**; n kontrol hanya 7 sentuh |
+| Positioning retail/COT sebagai konteks | Sudah dinyatakan di referensi §7 bahwa tidak ada bukti akademis kuat untuk klaim kontrarian | Fitur tetap ada dan dilabeli sebagai konteks |
+
+#### B. Heuristik yang jujur berlabel "belum dikalibrasi" (jalur keputusan)
+
+Semua ini punya komentar eksplisit di kode bahwa angkanya belum dikalibrasi dari data live: `DRAWDOWN_WINDOW=10`; ambang `-6/-5/-3/-2 R` per rezim; `DRAWDOWN_MIN_SAMPLE=5`; `DRAWDOWN_EMERGENCY_VALVE_DAYS=3`; `NOISE_BAND_PCT=0,3`; anomali korelasi `|r20-r60|>0,4`; buffer SL `1x ATR` XAU dan `0,5x ATR` FX (fallback 0,15%); RR minimum 1 (manual) / 2 (auto); `AATAS_REF_WINDOW=30`; `AATAS_CASE_SUM_TOLERANCE=5`; toleransi klaster konfluensi `0,35x ATR D1`; bobot sentuhan `+0,25` (maks 2) dan expiry `0,5`; maksimum 3 zona per sisi; `STRENGTH_LOOKBACK_H=72`; korroborasi berita +-30 menit dengan >=2 token.
+
+Catatan penting: label jujur di kode **tidak** berarti angkanya benar. Artinya cuma belum ada bukti salah. Untuk Gate B dan Gate D sudah ada mesin hitungnya (`auto_guard_stats`, `setup_log_auto:v1`, ghost tracking terbatas), jadi kalibrasi masih mungkin dilakukan. Untuk angka tampilan, tidak ada.
+
+#### C. Tanpa dasar penelitian (pilihan manual yang tampil seolah presisi)
+
+| Angka | Di mana | Status |
+|---|---|---|
+| Tabel ambang statis `FUND_SCORE_RULES` (CPI 2,0; CPI MoM 0,2; NFP 100K; Jobless 230K; Unemployment 4,5; Participation 60; Wage 3,0; Capacity 78; CPI QoQ 0,5) | `index.html` | Jangkar pilihan. Ambang 50 untuk PMI memang punya dasar definisi (indeks difusi, garis netral 50); sisanya tidak punya sumber, dan ambang seperti NFP 100K sebenarnya bergerak mengikuti pertumbuhan angkatan kerja |
+| Bobot kepentingan `FUND_IND_IMPORTANCE` 2 / 1 / 0,5, termasuk redaman German CPI 0,5 | `index.html` | Pertimbangan korelasi yang masuk akal, bukan hasil estimasi |
+| `fundRecencyWeight`: <=14 hari 1,0; <=45 hari 0,5; sisanya 0,25 | `index.html` | Pilihan manual, tanpa uji sensitivitas |
+| Tier keyakinan `scoredRatio >= 0,7 / 0,4` | `index.html` | Pilihan manual, dihitung dari cakupan data bukan probabilitas terkalibrasi |
+| `TERM_PREMIUM=0,20`, peta spread 0,25 -> 50%, tabel fallback (neutral 3,0; 0,35/0,18/0,07/0,04/0,02) | `api/rate-path.js` | Secara eksplisit aproksimasi FedWatch, bukan probabilitas futures. Riset 19 Nov 2026 sudah mencatat kasus arahnya bertentangan dengan Polymarket dan futures |
+| Ekspektasi inflasi hardcoded per negara (metrik dan horizon berbeda) | `api/real-yields.js` | Kode sendiri menyatakan proksi tidak sebanding antarnegara; ada pula risiko basi kuartalan |
+| `JOURNAL_BIAS_MIN_SAMPLE=10` | `api/journal.js` | Ambang kecil, dipakai untuk menahan kesimpulan; tidak dikalibrasi |
+| Aturan risiko <=2% dan lot dari kalkulator | Sizing | Aritmetika lot/pip eksak (bukan asumsi), tapi angka 2% adalah konvensi industri tanpa turunan |
+| Simulasi skenario kalender: satu hasil BEAT/MISS dihitung satu indikator berbobot 1 | `index.html` | Disengaja, karena tidak ada pemetaan andal judul event ke kunci indikator |
+
+#### Implikasi yang bisa dipakai ulang
+
+1. **Bedakan tiga hal yang sering tercampur:** metode (sering berbasis literatur), angka (hampir selalu pilihan), dan bukti bahwa angkanya bekerja (hanya ada di jalur auto-entry). Pertanyaan "ini ada dasarnya tidak?" harus dijawab per lapisan, bukan per fitur.
+2. **Fitur tampilan tidak punya mekanisme salah-tahu.** Skor fundamental 72% bisa berasal dari bobot yang tidak pernah diuji, dan tidak ada yang akan memberi tahu. Satu-satunya umpan balik adalah pengamatan manual user.
+3. **Konfluensi adalah kasus paling jelas beda antara literatur dan bukti internal.** Literatur mendukung level S/R secara umum; backtest internal belum bisa membedakan skor tinggi vs rendah. Jadi klaim yang jujur saat ini: "zona ini punya banyak struktur bertumpuk", bukan "zona ini lebih mungkin ditahan".
+4. **Ambang statis di skor fundamental adalah kandidat perbaikan yang paling bernilai** karena dipakai di skor yang terlihat user, dan karena satu-satunya alternatif yang lebih baik (surprise terstandardisasi) sudah ada infrastrukturnya di `_macro_surprise.js`.
+
+#### Pertanyaan terbuka
+
+- Apakah skor fundamental layak pindah dari ambang statis ke surprise terstandardisasi per seri? Perlu uji: apakah skor lama dan skor baru menghasilkan arah berbeda pada data historis, dan mana yang lebih dekat ke reaksi harga.
+- Berapa n minimum yang realistis untuk menguji angka tampilan, mengingat gerbang n>=30 hanya diwajibkan untuk keputusan mesin (keputusan user 2026-09-02)?
+- Apakah label di UI sudah cukup membedakan "skor hasil pembobotan manual" dari "probabilitas"? Saat ini kontrasnya tipis pada beberapa kartu.
+
+[Referensi level S/R](daun_merah_referensi_riset.md#konfluensi-level-sumber-dan-batasnya-diverifikasi-1-desember-2026)
+
 ### [2026-11-30] Mengukur kepatuhan rencana pada trading manual
 
 **Pertanyaan.** Pada alur manual Daun Merah, seberapa besar hasil berubah ketika keputusan entry, risiko, atau pengelolaan posisi menyimpang dari rencana? Riset sesi 30 November 2026 memakai rekonsiliasi ekspor MT5 dengan arsip keputusan dan meninjau Sizing, alert harga, serta jurnal lokal. Angka akun dan bukti pribadi disimpan di lampiran lokal.
