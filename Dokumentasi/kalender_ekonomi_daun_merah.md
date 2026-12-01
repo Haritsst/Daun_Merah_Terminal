@@ -9,7 +9,7 @@ FORMAT   : Perbarui jadwal mingguan ke depan per blok tanggal (semua jam dalam W
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Ringkasan tujuan strategi:** Jangan memaksakan kedua mata uang dalam satu pair sama-sama sepi kalender (terlalu jarang dan sering terseret limpahan USD/global). Fokus pada **Driver vs Quiet Anchor**: pasangkan satu mata uang yang sedang punya kejutan penggerak kuat (**Driver**) dengan satu mata uang yang minggunya bersih dari *High Impact* (**Quiet Anchor**) sebagai lawan yang lebih kecil risiko kejutan domestiknya.
+> **Tujuan riset kalender:** Petakan minggu tenang untuk delapan mata uang, lalu uji apakah kalender membantu memilih waktu untuk setup yang sudah punya arah makro dan konfirmasi teknikal. Simulasi Driver vs Quiet Anchor berbasis kejutan USD tercatat sebagai tahap awal di §1. [Uji kalender pada setup makro dan teknikal](#uji-kalender-pada-setup-makro-dan-teknikal)
 
 ---
 
@@ -98,6 +98,75 @@ python -X utf8 scripts/backtest_quiet_anchor.py .cache/quiet-anchor/ff-hanover.c
 ```
 
 Untuk memeriksa silang sumber harga, unduh Dukascopy hingga Februari 2022 lalu tambahkan `--verify-dukascopy-through 2022-02-28`. Python memerlukan zona waktu IANA `America/New_York`. Arsip harga dan kalender mentah tinggal di cache lokal.
+
+---
+
+## Uji kalender pada setup makro dan teknikal
+
+### Hasil 28 pasangan
+
+**1 Desember 2026.** Uji membentuk daftar untuk delapan mata uang dari **6 Januari 2020 sampai 6 November 2026**. Ada 357 minggu, sekitar 1,17 juta candle H1, dan 9.285 observasi pair-minggu dengan harga pembuka serta penutup yang tersedia. Periode uji terpisah dimulai April 2025. Ketersediaan skor growth dan inflasi bergantung pada riwayat rilis dan kecukupan keluarga indikator. Jumlah minggu dengan skor gabungan berkisar dari 93 untuk NZD hingga 208 untuk EUR dan USD.
+
+**Minggu tenang menurut arsip Forex Factory.** Di seluruh 357 minggu, JPY tenang 285 minggu, CHF 283, NZD 206, EUR 196, AUD 107, GBP 105, CAD 93, dan USD 15. Status mengizinkan rilis Medium. Ledger menyimpan tanggal dan batas WIB, jumlah rilis, penilaian makro, serta gerak masing-masing mata uang terhadap rata-rata tujuh sisi lawan bila harga tersedia lengkap.
+
+#### Apakah harga mengikuti makro?
+
+| Kalender kedua sisi | Pair-minggu dengan arah makro | Harga searah makro | Rata-rata gerak sesuai arah |
+|---|---:|---:|---:|
+| Kedua sisi ada High Impact | 197 | 51,8% | +0,071% |
+| Tepat satu sisi tenang | 317 | 54,3% | +0,095% |
+| Kedua sisi tenang | 144 | 52,8% | −0,004% |
+
+Angka tersebut berasal dari periode uji terpisah dengan skor growth dan inflasi. Setelah mencocokkan pair, tahun, dan arah makro, rata-rata gerak relatif untuk minimal satu sisi tenang lebih kecil **0,063 poin persentase** dibanding minggu dengan High di kedua sisi. Selisih berubah dari +0,103 poin pada bagian 2025 menjadi −0,227 poin pada 2026. Pada keranjang per mata uang, misalnya NZD tenang searah skor makro dalam 17 dari 33 minggu yang memenuhi syarat, sedangkan NZD dengan High searah dalam 13 dari 21. Sampel USD yang tenang hanya dua minggu dengan skor tegas dan keranjang harga lengkap pada periode uji.
+
+#### Apakah eksekusinya lebih baik?
+
+| Aturan eksekusi pada model utama | Posisi | Hasil bersih | Gerak melawan posisi, 4 jam pertama | Kena stop |
+|---|---:|---:|---:|---:|
+| Setup makro dan H4 | 81 | +1,99R | 0,244R | 13,6% |
+| Minimal satu sisi tenang seminggu | 76 | −3,48R | 0,254R | 18,4% |
+| Lewati jendela satu jam sebelum dan sesudah High pada kedua sisi | 81 | +2,78R | 0,235R | 13,6% |
+| Minggu tenang dan jendela rilis | 76 | −1,86R | 0,245R | 18,4% |
+| Jendela rilis kedua sisi dengan tambahan USD untuk cross | 81 | +2,73R | 0,230R | 12,3% |
+
+Selisih aturan minggu tenang dari baseline adalah **−0,068R** per minggu yang punya kesempatan, dengan interval bootstrap 95% [−0,176R, +0,037R]. Filter jam rilis memberi **+0,010R** per kesempatan mingguan dengan interval [−0,004R, +0,030R]. Pemilihan posisi berubah pada 24 minggu dengan filter mingguan dan hanya empat minggu dengan filter jam rilis. Hasil untuk pair USD dan cross juga bervariasi. Filter mingguan mengubah −7,56R menjadi −5,60R pada tujuh pair USD, dan +4,29R menjadi +3,72R pada 21 cross.
+
+Di seluruh kesempatan H4 periode uji, sebelum memilih maksimal satu posisi mingguan, ada **205** kandidat dekat rilis dan **1.423** di luar jendela. Setelah mencocokkan pair, tahun, hari, dan arah, gerak melawan posisi dalam empat jam lebih besar sekitar **0,035R** di dekat rilis. Ukuran yang lebih langsung untuk dugaan noise, yaitu stop tersentuh lalu harga kembali ke arah setup hingga teoritis untung saat penutupan terjadwal, tidak berubah dalam pembandingan itu. Hubungan waktu rilis dengan gerak balik teramati. Manfaat hasil bersih dari melewatinya masih belum pasti.
+
+#### Kapan hasilnya berubah?
+
+Dengan **perubahan suku bunga kebijakan 90 hari** sebagai pengukur makro, filter mingguan mengubah hasil dari **−2,60R menjadi +2,83R** pada periode uji terpisah. Selisih per kesempatan **+0,065R** dengan interval [+0,019R, +0,119R]. Perbaikan relatif juga terlihat pada data sebelum periode uji, dengan baseline −10,47R dan filter mingguan −0,07R. Dalam periode uji, hasil pair USD berubah dari −7,35R ke −4,22R, dan cross dari −0,60R ke +2,10R. Tingkat kena stop di model suku bunga hampir sama, 9,6% pada baseline dan 9,8% dengan filter. Perbaikan hasil ini belum menunjukkan bahwa efeknya berasal dari berkurangnya stop karena noise.
+
+| Cek tambahan pada model suku bunga | Tanpa filter kalender | Minggu tenang | Selisih rata-rata per kesempatan, interval 95% |
+|---|---:|---:|---:|
+| Jam London | −0,92R | +1,27R | +0,026R [−0,020R, +0,073R] |
+| Batas keluar D+3 sesi | +0,02R | +8,25R | +0,099R [+0,035R, +0,174R] |
+| Biaya lebih tinggi | −7,18R | −0,92R | +0,075R [+0,023R, +0,137R] |
+
+Tiga cek tambahan tersebut memakai periode uji yang sama setelah perbedaan pada model suku bunga ditemukan. Temuan masih eksploratif dan intervalnya belum dikoreksi untuk pengujian berulang. Biaya tinggi menghapus keuntungan bersih meski selisih dengan baseline tetap positif.
+
+Dengan model growth saja atau teknikal breakout, filter mingguan juga memperbaiki hasil periode uji secara nominal. Interval selisih keduanya masih mencakup nol. Pada model utama, hasil filter mingguan lebih rendah untuk slot London, penahanan tiga sesi, dan simulasi biaya tinggi. Rata-rata dari beberapa rancangan tidak dipakai untuk mengesahkan satu filter. **Minggu tenang layak dipakai sebagai daftar awal riset. Keunggulan eksekusinya bergantung pada definisi arah makro dan belum terbukti berlaku umum.**
+
+### Metode dan cakupan
+
+**Pertanyaan.** Apakah selisih makro kedua mata uang lebih sering terlihat di harga ketika salah satu mata uang tenang, dan apakah filter kalender memperbaiki cara mengeksekusi setup yang sudah searah makro? Analisis arah mingguan dan simulasi transaksi menjawab dua pertanyaan tersebut.
+
+- **Kalender dan harga.** Daftar minggu dan status High, Medium, Low dibuat untuk USD, EUR, GBP, JPY, CHF, CAD, AUD, dan NZD. Minggu pasar berlangsung dari Minggu 17.00 sampai Jumat 17.00 New York. Ledger menyertakan batas waktu WIB, pergerakan terhadap keranjang tujuh lawan bila harga lengkap, dan skor makro tiap mata uang. Bid M1 HistData dari 28 pair langsung diagregasi ke H1. [Arsip kalender Hanover](https://www.forexfactory.com/thread/post/8386334) · [Spesifikasi data HistData](https://www.histdata.com/f-a-q/data-files-detailed-specification/)
+- **Sinyal makro.** Saat minggu dibuka, bekukan rata-rata skor growth dan inflasi Daun Merah yang dihitung dari arsip aktual versus konsensus TradingView. Riwayat pembanding tiap seri hanya memakai rilis sebelumnya. Selisih pair minimal 0,30 dan kedua mata uang tidak boleh sama-sama kuat atau sama-sama lemah menurut batas netral ±0,15. Uji ulang dengan skor growth saja dan dengan selisih perubahan suku bunga kebijakan 90 hari (minimal 25 bps). Suku bunga kebijakan adalah keputusan yang sudah berlaku. [Kalender TradingView](https://www.tradingview.com/economic-calendar/) · [Suku bunga harian BIS](https://data.bis.org/topics/CBPOL)
+- **Arah harga.** Bandingkan open Senin pukul 08.00 New York dengan close Jumat. Arah dihitung setelah menyesuaikan posisi mata uang di base atau quote. Rata-rata relatif terhadap tujuh mata uang lain dihitung dari pair yang punya harga pembuka dan penutup lengkap. Perbandingan arah pair juga dihitung di dalam pair, tahun, dan arah makro yang sama untuk mengurangi pengaruh komposisi sampel.
+- **Eksekusi.** Entry harian pukul 08.00 New York bila penutupan batang H4 terakhir searah makro relatif terhadap rata-rata enam penutupan H4 sebelumnya. Stop 1× ATR(14) harian dan target 1,5× ATR. Tutup paling lambat pada penutupan sesi berikutnya atau Jumat. Tiap strategi mengambil maksimal satu posisi per minggu. Jika beberapa pair lolos pada waktu sama, pilih selisih makro terbesar. Varian tambahan memakai slot London 03.00 New York, breakout enam batang H4, batas keluar D+3 sesi (tetap dibatasi Jumat), dan biaya lebih tinggi.
+- **Filter.** Baseline menjalankan syarat makro dan teknikal yang sama. Filter mingguan meminta minimal satu sisi nol High Impact. Filter jam rilis melewati entry yang berjarak hingga 60 menit sebelum atau sesudah High Impact pada salah satu sisi pair. Uji gabungan menjalankan keduanya. Varian kalender global juga menghitung jendela USD pada cross non-USD. Minggu ketika filter melewatkan semua kesempatan diberi hasil nol pada perbandingan per kesempatan mingguan.
+- **Ukuran dan biaya.** Ukur hasil bersih, gerak melawan entry selama empat jam pertama, dan proporsi posisi yang stop lalu kembali ke arah awal dengan hasil teoritis positif pada batas waktu penahanan. `1R` adalah jarak stop awal. Spread diperkirakan 1 pip untuk pair USD dan 2 pip untuk cross, komisi pulang-pergi 0,70 pip, slippage 0,25 pip pada entry dan exit pasar atau stop, serta estimasi swap dari selisih suku bunga BIS dengan tambahan 1 poin persentase per tahun. Varian biaya lebih tinggi menggandakan spread, slippage, dan tambahan pendanaan.
+- **Batas.** Arsip TradingView dan Forex Factory adalah snapshot historis; klasifikasi kalender, jadwal yang dipindah, dan angka awal yang dilihat trader saat itu tidak semuanya dapat diverifikasi. Ukuran makro dan H4 adalah pendekatan yang dibakukan untuk riset. Spread riil pada detik rilis, swap riil broker, dan unsur penilaian makro manual belum tercakup. Tingkat gerak balik menggunakan H1 sehingga lonjakan dalam satu jam bisa terlihat, sedangkan urutan tick di dalamnya belum diketahui. Bootstrap menggunakan blok kalender 28 hari untuk selisih hasil strategi per minggu. [Metode dan batas literatur mikrostruktur FX](https://www.aeaweb.org/articles?id=10.1257%2F000282803321455151)
+
+### Reproduksi
+
+Gunakan kalender Hanover, arsip harga HistData untuk 28 pair, dan CSV BIS dari uji sebelumnya. Tambahkan snapshot TradingView ternormalisasi yang dibuat oleh `scripts/rebuild_macro_foundation.js`. SHA-256 snapshot yang dipakai adalah `d90e4d8744c0e14a1fd48ed31c31baa365bf750e675191038e99a7bfd2ec8e1b`. Perekaman hasil mencakup `weeks_by_currency.csv`, `pair_week_returns.csv`, `trade_opportunities.csv`, dan `report.json`.
+
+```powershell
+python scripts/download_quiet_anchor_histdata.py .cache/quiet-anchor/histdata --pairs EURUSD GBPUSD AUDUSD NZDUSD USDCAD USDCHF USDJPY EURGBP EURAUD EURNZD EURCAD EURCHF EURJPY GBPAUD GBPNZD GBPCAD GBPCHF GBPJPY AUDNZD AUDCAD AUDCHF AUDJPY NZDCAD NZDCHF NZDJPY CADCHF CADJPY CHFJPY
+python -X utf8 scripts/backtest_quiet_calendar.py .cache/quiet-anchor .cache/macro-foundation-v2/normalized.json .cache/quiet-anchor/macro-final
+```
 
 ---
 

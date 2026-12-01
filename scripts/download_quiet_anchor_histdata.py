@@ -56,11 +56,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--last-month", default=date(2026, 11, 1), type=date.fromisoformat)
+    parser.add_argument("--pairs", nargs="+", default=PAIRS, metavar="PAIR")
     args = parser.parse_args()
     args.root.mkdir(parents=True, exist_ok=True)
     periods = [(year, None) for year in range(2020, args.last_month.year)]
     periods.extend((args.last_month.year, month) for month in range(1, args.last_month.month + 1))
-    tasks = [(args.root, pair, year, month) for year, month in periods for pair in PAIRS]
+    pairs = list(dict.fromkeys(pair.upper() for pair in args.pairs))
+    if any(not re.fullmatch(r"[A-Z]{6}", pair) for pair in pairs):
+        parser.error("each pair must be a six-letter FX symbol")
+    tasks = [(args.root, pair, year, month) for year, month in periods for pair in pairs]
     failures = []
     with ThreadPoolExecutor(max_workers=6) as pool:
         futures = [pool.submit(fetch, *task) for task in tasks]

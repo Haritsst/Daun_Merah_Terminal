@@ -11,12 +11,18 @@ FORMAT   : ## Changelog Session NNN (YYYY-MM-DD) — Judul   (sesi terbaru SELAL
 Entri yang melanggar = salah tempat, wajib dipindah.
 ```
 
-> **Last updated:** 2026-12-01 (Session 519 — backtest H1 kalender Driver vs Quiet Anchor)
+> **Last updated:** 2026-12-01 (Session 520 — backtest kalender pada setup makro dan teknikal)
 > **Branch:** main — semua perubahan deployed ke production
 > **Working directory:** `c:\Users\sam\Documents\kerja\Daun_Merah`
 > **Struktur dokumentasi:** mulai dari [peta dokumentasi](README.md); semua file `daun_merah*.md` berada di folder ini (dipindah dari root). Referensi khusus: [daun_merah_ai.md](daun_merah_ai.md) (pemakaian AI: fitur, provider, limit, estimasi frekuensi) dan [daun_merah_vendor.md](daun_merah_vendor.md) (inventaris vendor/layanan eksternal).
 
 **Catatan riset S365:** evaluasi set lima pair AATAS menyimpulkan pair saat ini sudah cukup untuk fase asisten entry. Perluas pair hanya setelah outcome bersih per pair dan kualitas sumber harga cukup; rinciannya di `professional_llm_trader/riset.md` S365.
+
+## Changelog Session 520 (2026-12-01) — Uji kalender pada setup makro dan teknikal
+
+Menambahkan simulasi offline untuk 28 pair. Arah makro dibekukan sebelum pekan dibuka dan setup H4 memakai batang harga yang sudah selesai. Simulasi menghasilkan ledger minggu per mata uang, return mingguan setiap pair, audit peluang per model, dan perbandingan filter pada periode uji terpisah. Pengunduh HistData mendukung pemilihan pair agar pengujian 21 cross dapat direproduksi. [Metode dan hasil](kalender_ekonomi_daun_merah.md#uji-kalender-pada-setup-makro-dan-teknikal)
+
+Verifikasi mencakup 1.732 tes repositori, 13 cek logika khusus, serta penghitungan ulang independen atas 2.856 baris kalender, 9.285 observasi pair-minggu, keranjang mata uang, dan 50 total kebijakan periode uji.
 
 ## Changelog Session 519 (2026-12-01) — Backtest H1 Driver vs Quiet Anchor
 

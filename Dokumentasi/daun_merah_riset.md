@@ -24,6 +24,14 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## Riset Aktif
 
+### [2026-12-01] Kalender sebagai filter waktu untuk setup makro dan teknikal
+
+**Pertanyaan.** Apakah minggu tenang memperkuat hubungan makro-harga atau memperbaiki waktu masuk setelah arah makro dan setup H4 terbentuk?
+
+**Hasil.** Pada 28 pair dan 357 minggu kalender, periode uji terpisah April 2025–November 2026 menunjukkan hasil model utama +1,99R tanpa filter, −3,48R dengan minggu tenang, dan +2,78R dengan menghindari satu jam sebelum serta sesudah High Impact. Pada kandidat harian yang dicocokkan menurut pair, tahun, hari, dan arah, gerak melawan posisi pada empat jam pertama sekitar 0,035R lebih besar di sekitar rilis. Selisih hasil bersih filter jam rilis masih tidak pasti. [Laporan dan batas uji](kalender_ekonomi_daun_merah.md#uji-kalender-pada-setup-makro-dan-teknikal)
+
+**Hipotesis lanjutan.** Mengukur arah dari perubahan suku bunga kebijakan 90 hari menghasilkan perbaikan dari −2,60R ke +2,83R dengan minggu tenang pada periode uji. Selisih positif bertahan pada tiga cek tambahan, tetapi keuntungan absolut hilang ketika biaya dinaikkan. Cek ini memakai periode yang sama dan perlu validasi independen. Delapan mata uang dapat dipantau melalui ledger mingguan yang dihasilkan script. [Suku bunga BIS](https://data.bis.org/topics/CBPOL) · [Arsip kalender](https://www.forexfactory.com/thread/post/8386334)
+
 ### [2026-12-01] Riset Driver vs Quiet Anchor (Kalender Ekonomi Mingguan)
 
 **Pertanyaan.** Apakah memasangkan mata uang pemicu kejutan makro (**Driver**) dengan mata uang yang bebas jadwal *High-Impact* di minggu tersebut (**Quiet Anchor**) memberi hasil lebih bersih daripada melawan mata uang yang sama-sama sibuk kalender?
