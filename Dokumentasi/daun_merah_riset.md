@@ -24,6 +24,17 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## Riset Aktif
 
+### [2026-12-01] Riset Driver vs Quiet Anchor (Kalender Ekonomi Mingguan)
+
+**Pertanyaan.** Apakah memasangkan mata uang pemicu kejutan makro (**Driver**) dengan mata uang yang bebas jadwal *High-Impact* di minggu tersebut (**Quiet Anchor**) memberi hasil lebih bersih daripada melawan mata uang yang sama-sama sibuk kalender?
+
+**Temuan utama.** Uji mekanis 15 bulan (`Jan 2024 – Mar 2025`, 6.195 event Forex Factory + OHLC harian Yahoo Finance 7 pair USD, entry `D0 Close`, SL `1x ATR14`, TP `1,5x ATR14`, max hold 5 hari, potong 1,5 pip spread):
+- Semua kejutan USD (CPI, NFP, ISM, Retail; 46 hari bersih): **Anchor Tenang** (`N=159`, win 50,9%, `+21,04R`, `+0,132R/trade`) mengungguli **Lawan Sibuk** (`N=128`, win 46,9%, `+1,79R`, `+0,014R/trade`).
+- Khusus **US CPI & NFP** saja: **Anchor Tenang** (`N=71`, win 62,0%, **`+31,42R`**, MaxDD `6,02R`) jauh lebih kuat daripada **Lawan Sibuk** (`N=41`, win 61,0%, `+11,35R`, MaxDD `8,22R`).
+- **Batas statistik:** Pada level portfolio `1R/hari kejadian` (`N=41` hari), selisih keunggulan `+0,051R/event` memberi one-sided `p = 0,3281` — arah konsisten unggul, tetapi belum signifikan secara statistik karena ukuran sampel 15 bulan masih kecil.
+
+Catatan lengkap backtest serta jadwal kalender ekonomi ke depan (Desember 2026 lengkap + jadwal bank sentral Jan–Feb 2027) disimpan di [kalender_ekonomi_daun_merah.md](kalender_ekonomi_daun_merah.md).
+
 ### [2026-12-01] Audit dasar bukti angka dan ambang di seluruh fitur
 
 **Pertanyaan.** Apakah setiap fitur punya dasar penelitian, atau semua estimasi dan ukurannya hanya asumsi? Audit baca-kode saja (tidak ada perubahan aplikasi). Bacaan: `api/_auto_entry_guard.js`, `api/risk-regime.js`, `api/_cb_shock.js`, `api/_macro_surprise.js`, `api/_smart_bias.js`, `api/rate-path.js`, `api/real-yields.js`, `api/correlations.js`, `api/_levels.js`, `api/_position_review.js`, `api/admin.js` (`_confluenceZones`), `index.html` (`FUND_SCORE_RULES`, `FUND_IND_IMPORTANCE`, `fundRecencyWeight`, tier keyakinan), `scripts/backtest_confluence.js`.

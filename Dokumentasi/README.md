@@ -55,6 +55,7 @@ rincian pekerjaan auto-entry ditautkan ke folder khususnya.
 | Langkah pekerjaan aktif / handoff | `daun_merah_plan.md` (lokal) | `professional_llm_trader/plan.md` (lokal) |
 | Pekerjaan tertunda dan syarat lanjut | `daun_merah_progress.md` (lokal) | `professional_llm_trader/progress.md` (lokal) |
 | Riset, eksperimen, pembelajaran | [daun_merah_riset.md](daun_merah_riset.md) | `professional_llm_trader/riset.md` (lokal) |
+| Kalender ekonomi minggu tenang & backtest Driver-Anchor | [kalender_ekonomi_daun_merah.md](kalender_ekonomi_daun_merah.md) | — |
 | Paper eksternal dan implikasinya | [daun_merah_referensi_riset.md](daun_merah_referensi_riset.md) | Pustaka yang sama; penerapan eksperimen di riset auto-entry |
 | Provider/model, fallback, kuota dan guard AI | [daun_merah_ai.md](daun_merah_ai.md) | Peta yang sama; riwayat perubahan khusus di changelog auto-entry |
 | Vendor, hosting, sumber data, status diterima/ditolak | [daun_merah_vendor.md](daun_merah_vendor.md) | Inventaris yang sama; alasan eksperimen khusus di riset auto-entry |
