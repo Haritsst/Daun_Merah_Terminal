@@ -32,6 +32,8 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 **Temuan eksploratif.** Lawan dengan growth dan inflasi sama-sama netral memberi +2,99R dari 22 posisi setelah penggerak masuk minggu tenang, dibanding +1,80R dari 47 posisi pada baseline semua jadwal. Konfirmasi tambahan dari keranjang mata uang penggerak pada minggu sebelumnya menghasilkan 66,7% searah pada 27 pasangan dan +2,31R pada delapan posisi, tetapi arah dan profit melemah pada sampel lebih awal. Kedua pola masih membutuhkan sampel independen. [Sumber kalender](https://www.forexfactory.com/thread/post/8386334) · [Sumber kejutan makro](https://www.tradingview.com/economic-calendar/)
 
+**Pemeriksaan pascarilis.** Bila konfirmasi 0,25% baru dihitung setelah rilis penggerak terakhir, versi tenang dengan lawan netral menghasilkan 12/23 arah benar dan −0,53R dari delapan posisi. Baseline dengan konfirmasi yang sama menghasilkan +2,21R dari 19 posisi. Hasil positif konfirmasi seluruh minggu tidak berulang. [Rincian konfirmasi setelah rilis](kalender_ekonomi_daun_merah.md#uji-penggerak-menjelang-transisi-ke-minggu-tenang)
+
 ### [2026-12-01] Kalender sebagai filter waktu untuk setup makro dan teknikal
 
 **Pertanyaan.** Apakah minggu tenang memperkuat hubungan makro-harga atau memperbaiki waktu masuk setelah arah makro dan setup H4 terbentuk?

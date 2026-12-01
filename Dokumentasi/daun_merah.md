@@ -20,7 +20,7 @@ Entri yang melanggar = salah tempat, wajib dipindah.
 
 ## Changelog Session 521 (2026-12-01) — Uji transisi penggerak makro menuju minggu tenang
 
-Menambahkan simulasi offline yang memakai kejutan makro minggu sebelumnya dan membekukan definisi lawan sebelum awal minggu target. Skrip memakai data kalender, skor makro, dan cache H1 pada 28 pair dari uji sebelumnya. Audit mencatat 2.995 kandidat dari enam varian. Verifikasi mencakup 1.732 tes repositori, cek batas waktu rilis dan definisi lawan, serta penghitungan ulang 48 kelompok hasil dari ledger. [Hasil dan metode transisi](kalender_ekonomi_daun_merah.md#uji-penggerak-menjelang-transisi-ke-minggu-tenang)
+Menambahkan simulasi offline yang memakai kejutan makro minggu sebelumnya dan membekukan definisi lawan sebelum awal minggu target. Skrip memakai data kalender, skor makro, dan cache H1 pada 28 pair dari uji sebelumnya. Cek lanjutan menghitung konfirmasi keranjang mulai setelah rilis terakhir. Audit mencatat 3.222 kandidat dari delapan varian. Verifikasi mencakup 1.732 tes repositori, cek batas waktu rilis dan definisi lawan, serta penghitungan ulang 64 kelompok hasil dari ledger. [Hasil dan metode transisi](kalender_ekonomi_daun_merah.md#uji-penggerak-menjelang-transisi-ke-minggu-tenang)
 
 ## Changelog Session 520 (2026-12-01) — Uji kalender pada setup makro dan teknikal
 

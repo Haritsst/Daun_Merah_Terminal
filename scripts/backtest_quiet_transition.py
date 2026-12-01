@@ -8,6 +8,7 @@ import csv
 from dataclasses import dataclass
 from datetime import date, datetime
 import json
+import math
 from pathlib import Path
 import re
 import statistics
@@ -28,7 +29,8 @@ RATE_NAMES = {
     "CHF": "SNB Policy Rate", "JPY": "BOJ Policy Rate",
 }
 VARIANTS = ("last_three_sessions", "full_prior_week", "prior_basket_confirmed", "higher_cost",
-            "strict_neutral", "prior_basket_confirmed_high_cost")
+            "strict_neutral", "prior_basket_confirmed_high_cost", "after_release_confirmed",
+            "strict_neutral_after_release")
 RELATIONS = ("neutral", "clear_opposite")
 POINT_RATE = re.compile(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)%")
 NORMALIZE = r"""
@@ -260,6 +262,48 @@ def compare_rows(rows):
     }
 
 
+def after_release_window(sample):
+    released = datetime.fromisoformat(sample["last_driver_release_utc"])
+    opened = released.replace(minute=0, second=0, microsecond=0)
+    if opened < released:
+        opened += HOUR
+    last_bar = settlement(sample["week"] - 3 * DAY) - HOUR
+    return opened, last_bar
+
+
+def attach_after_release_baskets(rows, source):
+    anchor_variants = {"last_three_sessions", "strict_neutral"}
+    requirements = defaultdict(set)
+    for row in rows:
+        if row["variant"] in anchor_variants:
+            opened, last_bar = after_release_window(row)
+            if opened <= last_bar:
+                requirements[row["driver"]].add((opened, last_bar))
+    baskets = defaultdict(list)
+    for pair in PAIRS:
+        base, quote = pair[:3], pair[3:]
+        if not requirements[base] and not requirements[quote]:
+            continue
+        bids = cached_bids(source / "histdata", source / "h1", pair, LAST_DAY)
+        for currency, sign in ((base, 1), (quote, -1)):
+            for opened, last_bar in requirements[currency]:
+                if opened in bids and last_bar in bids:
+                    baskets[currency, opened, last_bar].append(
+                        sign * 100 * math.log(bids[last_bar][3] / bids[opened][0]))
+
+    additions = []
+    for row in rows:
+        opened, last_bar = after_release_window(row)
+        moves = baskets[row["driver"], opened, last_bar]
+        move = statistics.mean(moves) if len(moves) == 7 else None
+        row["post_release_basket_pct"] = move
+        if row["variant"] in anchor_variants and move is not None and move * row["driver_direction"] >= .25:
+            variant = ("after_release_confirmed" if row["variant"] == "last_three_sessions"
+                       else "strict_neutral_after_release")
+            additions.append({**row, "variant": variant})
+    rows.extend(additions)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Folder with the earlier HistData, H1 cache, calendar and BIS data")
@@ -286,6 +330,7 @@ def main():
                             {key: val for key, val in price_rows.items() if key[1] == pair}) for pair in PAIRS]
         for run in runs:
             rows.extend(run.result())
+    attach_after_release_baskets(rows, args.source)
     rows.sort(key=lambda row: (row["week"], row["variant"], row["pair"]))
     args.output.mkdir(parents=True, exist_ok=True)
     write_rows(args.output / "transition_audit.csv", rows, list(rows[0]))
