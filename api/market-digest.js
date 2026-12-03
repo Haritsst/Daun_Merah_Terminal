@@ -814,7 +814,7 @@ module.exports = async function handler(req, res) {
 
   const isIsolatedTest = testGeminiOnly || testMistralOnly || testNvidiaOnly || testDeepseekOnly || testDeepseekProOnly;
 
-  const host  = req.headers.host || 'financial-feed-app.vercel.app';
+  const host  = req.headers.host || 'daun-merah.vercel.app';
   const proto = host.includes('localhost') ? 'http' : 'https';
 
   // 1. RSS — current feed + 36h Redis history in parallel

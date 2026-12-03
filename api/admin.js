@@ -572,7 +572,7 @@ async function trySelfHealOhlcvSync(req) {
     const got = await redisCmd('SET', 'selfheal:ohlcv_sync', '1', 'NX', 'EX', 3600);
     if (got !== 'OK') return { attempted: false, reason: 'heal sudah dicoba <1 jam lalu, masih menunggu hasil' };
   } catch(e) { return { attempted: false, reason: `Redis: ${e.message}` }; }
-  const host = req.headers.host || 'financial-feed-app.vercel.app';
+  const host = req.headers.host || 'daun-merah.vercel.app';
   try {
     await fetch(`https://${host}/api/admin?action=ohlcv_sync`, {
       headers: { 'x-cron-secret': CRON_SECRET },
@@ -2832,7 +2832,7 @@ async function ohlcvSyncHandler(req, res) {
 
   // Warm `ta:<symbol>:1d` (RSI/SMA) for synced pairs so Analisa indicators are
   // always available, not just after the TEK tab happens to be opened.
-  const host  = req.headers.host || 'financial-feed-app.vercel.app';
+  const host  = req.headers.host || 'daun-merah.vercel.app';
   const proto = host.includes('localhost') ? 'http' : 'https';
   await Promise.allSettled(
     pairsToSync.map(({ symbol }) =>

@@ -23,7 +23,7 @@ jobs:
           STATUS=$(curl -s -o /tmp/resp.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             --max-time 20 \
-            "https://financial-feed-app.vercel.app/api/admin?action=setup_log_archive")
+            "https://daun-merah.vercel.app/api/admin?action=setup_log_archive")
           cat /tmp/resp.json
           if [ "$STATUS" -ne 200 ]; then
             echo "setup_log_archive gagal dengan HTTP $STATUS"
@@ -48,7 +48,7 @@ jobs:
           STATUS=$(curl -s -o /tmp/infl.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             --max-time 20 \
-            "https://financial-feed-app.vercel.app/api/admin?action=inflation_staleness_check")
+            "https://daun-merah.vercel.app/api/admin?action=inflation_staleness_check")
           cat /tmp/infl.json
           if [ "$STATUS" -ne 200 ]; then
             echo "inflation_staleness_check gagal dengan HTTP $STATUS"

@@ -36,7 +36,7 @@ jobs:
   warm-and-watch:
     runs-on: ubuntu-latest
     env:
-      BASE: https://financial-feed-app.vercel.app
+      BASE: https://daun-merah.vercel.app
     steps:
       # HEADER: `x-admin-secret`, BUKAN `x-cron-secret`. `?action=health` di admin.js
       # memakai gate admin, bukan gate cron — dan keduanya sama-sama dicocokkan ke

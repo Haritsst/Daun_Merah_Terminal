@@ -13,7 +13,7 @@ jobs:
         run: |
           STATUS=$(curl -s -o /tmp/resp.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
-            "https://financial-feed-app.vercel.app/api/admin?action=ohlcv_sync")
+            "https://daun-merah.vercel.app/api/admin?action=ohlcv_sync")
           cat /tmp/resp.json
           if [ "$STATUS" -ne 200 ]; then
             echo "Sync failed with HTTP $STATUS"
@@ -23,7 +23,7 @@ jobs:
       - name: Keep economic calendar warm
         continue-on-error: true
         run: |
-          for URL in "https://financial-feed-app.vercel.app/api/calendar" "https://financial-feed-app.vercel.app/api/calendar?week=next"; do
+          for URL in "https://daun-merah.vercel.app/api/calendar" "https://daun-merah.vercel.app/api/calendar?week=next"; do
             STATUS=$(curl -s -o /tmp/cal_resp.json -w "%{http_code}" \
               -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
               "$URL")

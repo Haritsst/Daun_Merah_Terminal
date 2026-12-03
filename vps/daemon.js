@@ -50,7 +50,7 @@ const CRON_SECRET        = process.env.CRON_SECRET;
 const VAPID_PUBLIC_KEY   = process.env.VAPID_PUBLIC_KEY;
 const VAPID_PRIVATE_KEY  = process.env.VAPID_PRIVATE_KEY;
 const VAPID_SUBJECT      = process.env.VAPID_SUBJECT || 'mailto:admin@daun-merah.app';
-const APP_BASE_URL       = process.env.APP_BASE_URL || 'https://financial-feed-app.vercel.app';
+const APP_BASE_URL       = process.env.APP_BASE_URL || 'https://daun-merah.vercel.app';
 
 // Cek fatal ini HANYA saat dijalankan sebagai proses (bukan saat di-require
 // oleh test unit fungsi murni di bawah — test tidak butuh kredensial Redis).

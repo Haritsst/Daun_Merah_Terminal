@@ -13,7 +13,7 @@ jobs:
         run: |
           STATUS=$(curl -sS -o /tmp/institution-views.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" --max-time 58 \
-            "https://financial-feed-app.vercel.app/api/admin?action=institution_views&mode=sync")
+            "https://daun-merah.vercel.app/api/admin?action=institution_views&mode=sync")
           cat /tmp/institution-views.json
           if [ "$STATUS" -ne 200 ]; then exit 1; fi
           node -e "const x=JSON.parse(require('fs').readFileSync('/tmp/institution-views.json','utf8'));if(x.error)process.exit(1)"
@@ -22,7 +22,7 @@ jobs:
         run: |
           STATUS=$(curl -sS -o /tmp/institution-abn.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" --max-time 58 \
-            "https://financial-feed-app.vercel.app/api/admin?action=institution_views&mode=sync&source=ABN%20AMRO")
+            "https://daun-merah.vercel.app/api/admin?action=institution_views&mode=sync&source=ABN%20AMRO")
           cat /tmp/institution-abn.json
           if [ "$STATUS" -ne 200 ]; then exit 1; fi
           node -e "const x=JSON.parse(require('fs').readFileSync('/tmp/institution-abn.json','utf8'));if(x.error)process.exit(1)"

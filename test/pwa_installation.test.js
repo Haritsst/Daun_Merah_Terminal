@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const read = name => JSON.parse(fs.readFileSync(path.join(__dirname, '..', name), 'utf8'));
-const origin = 'https://financial-feed-app.vercel.app';
+const origin = 'https://daun-merah.vercel.app';
 
 test('PWA utama dan auto-entry tidak saling mencakup URL instalasi', () => {
   const apps = [['manifest.json', '/index.html'], ['dev-auto-entry.webmanifest', '/dev-auto-entry.html']].map(([file, legacyId]) => {

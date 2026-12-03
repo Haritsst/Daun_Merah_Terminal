@@ -229,7 +229,7 @@ selain 2 yang sudah ada:**
 | `VAPID_PUBLIC_KEY` | sama dengan Vercel env | Q-4, Q-5 (web-push) |
 | `VAPID_PRIVATE_KEY` | sama dengan Vercel env | Q-4, Q-5 |
 | `VAPID_SUBJECT` | sama dengan Vercel env (opsional, ada default) | Q-4, Q-5 |
-| `APP_BASE_URL` | opsional, default `https://financial-feed-app.vercel.app` | Q-5, Q-6 |
+| `APP_BASE_URL` | opsional, default `https://daun-merah.vercel.app` | Q-5, Q-6 |
 
 **Desain fail-open**: tiap modul (Q-3/Q-4/Q-5/Q-6) cek env var-nya sendiri di
 awal — kalau kosong, modul itu SKIP dengan log warning, heartbeat (Q-1) dan

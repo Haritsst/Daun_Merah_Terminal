@@ -62,7 +62,7 @@ jobs:
           STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" \
             -H "x-admin-secret: ${{ secrets.CRON_SECRET }}" \
             --max-time 15 \
-            "https://financial-feed-app.vercel.app/api/admin?action=health&source=vps_heartbeat")
+            "https://daun-merah.vercel.app/api/admin?action=health&source=vps_heartbeat")
           cat /tmp/health.json
           VPS_STATUS=$(jq -r '.sources.vps_heartbeat.status // "DOWN"' /tmp/health.json 2>/dev/null || echo "DOWN")
           echo "HTTP $STATUS, vps_heartbeat status: $VPS_STATUS"
@@ -78,7 +78,7 @@ jobs:
           STATUS=$(curl -sS -o /tmp/digest-cache.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             --max-time 15 \
-            "https://financial-feed-app.vercel.app/api/market-digest?mode=cached")
+            "https://daun-merah.vercel.app/api/market-digest?mode=cached")
           GENERATED_AT=$(jq -r '.generated_at // empty' /tmp/digest-cache.json 2>/dev/null || true)
           if [ "$STATUS" = "200" ]; then
             SESSION_FRESH=$(node scripts/digest_session_fresh.js /tmp/digest-cache.json)
@@ -94,7 +94,7 @@ jobs:
           STATUS=$(curl -s -o /tmp/resp.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             --max-time 55 \
-            "https://financial-feed-app.vercel.app/api/market-digest")
+            "https://daun-merah.vercel.app/api/market-digest")
           cat /tmp/resp.json
           if [ "$STATUS" -ne 200 ]; then
             echo "Digest generation failed with HTTP $STATUS"

@@ -22,7 +22,7 @@ jobs:
           for SYMBOL in "${SYMBOLS[@]}"; do
             STATUS=$(curl -s -o /tmp/resp.json -w "%{http_code}" \
               -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
-              "https://financial-feed-app.vercel.app/api/correlations?action=ta&symbol=$SYMBOL&interval=1d")
+              "https://daun-merah.vercel.app/api/correlations?action=ta&symbol=$SYMBOL&interval=1d")
             echo "=== $SYMBOL -> HTTP $STATUS ==="
             cat /tmp/resp.json
             if [ "$STATUS" -ne 200 ]; then

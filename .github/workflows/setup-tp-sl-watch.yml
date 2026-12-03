@@ -28,7 +28,7 @@ jobs:
           STATUS=$(curl -s -o /tmp/resp.json -w "%{http_code}" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             --max-time 20 \
-            "https://financial-feed-app.vercel.app/api/admin?action=setup_stats&scope=auto&source=cron5")
+            "https://daun-merah.vercel.app/api/admin?action=setup_stats&scope=auto&source=cron5")
           cat /tmp/resp.json
           if [ "$STATUS" -ne 200 ]; then
             echo "setup_stats scope=auto gagal dengan HTTP $STATUS"
