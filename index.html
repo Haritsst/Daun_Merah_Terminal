@@ -5017,7 +5017,7 @@ window.addEventListener('DOMContentLoaded', () => _updateNewsLangBtn());
 
 // Stempel versi terlihat — naikkan tiap kali ada perubahan fungsional, supaya
 // gampang konfirmasi user sedang pakai build mana (lihat daun_merah.md insiden versi-lama PWA).
-const APP_VERSION = '2026.11.30.2';
+const APP_VERSION = '2026.12.03.1';
 const FETCH_URL = '/api/feeds?type=rss';
 
 // Session 158: tabel keyword & logika kategori pindah SELURUHNYA ke /newscat.js
@@ -5110,7 +5110,7 @@ let historyLoading   = false;
 // lihat api/_news_translate.js). Toggle EN/ID cuma soal field mana yang dirender.
 const LS_NEWS_LANG = 'news_lang_pref_v1';
 let newsLangPref = (() => {
-  try { const v = localStorage.getItem(LS_NEWS_LANG); return v === 'en' ? 'en' : 'id'; } catch(e) { return 'id'; }
+  try { const v = localStorage.getItem(LS_NEWS_LANG); return v === 'id' ? 'id' : 'en'; } catch(e) { return 'en'; }
 })();
 
 function toggleNewsLang() {

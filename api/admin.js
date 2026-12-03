@@ -5276,6 +5276,13 @@ async function positionReviewHandler(req, res) {
       } catch (e) { console.warn('position_review DeepSeek failed:', e.message); await cb.onFailure('ai:deepseek:experimental'); }
     } else if (!rawText && DEEPSEEK_KEY) { console.log('position_review: DeepSeek circuit OPEN/budget habis'); }
 
+    if (!rawText && process.env.GEMINI_API_KEY) {
+      const g = await _callGeminiAnalyze(messages, {
+        maxTokens: 3000, timeoutMs: 20000, cbKey: 'ai:gemini:experimental', budgetKey: 'gemini', tag: 'position_review', jsonMode: true,
+      });
+      if (g.rawText) { rawText = g.rawText; model = g.model; }
+    }
+
     // Langkah 2d: parse + validasi kode (fail-safe -> downgrade HOLD).
     let decision = 'HOLD', confidence = 'rendah', reason = null, newSlRaw = null, downgraded = false;
     if (!rawText) {
@@ -6909,14 +6916,78 @@ function _aatasRejectReason({ gate_validitas_driver, gate_risk_management, verdi
 // timeout yang SAMA — dulu tiap blok menyalin logikanya sendiri dan gampang divergen.
 // Config default = config PERSIS jalur manual produksi (max_tokens 1500, timeout 25s,
 // pool publik) — jangan diubah tanpa sadar, itu mengubah fitur publik.
+async function _callGeminiAnalyze(messages, {
+  maxTokens = 3000, timeoutMs = 25000, cbKey = 'ai:gemini:analyze', budgetKey = 'gemini',
+  tag = 'ohlcv_analyze', jsonMode = false,
+} = {}) {
+  const GEMINI_KEY = process.env.GEMINI_API_KEY;
+  if (!GEMINI_KEY) return { rawText: null, model: null, error: 'no_key', elapsedMs: null, truncated: false };
+  if (!await cb.canCall(cbKey)) {
+    console.log(`${tag}: Gemini circuit OPEN (${cbKey})`);
+    return { rawText: null, model: null, error: 'circuit_open', elapsedMs: null, truncated: false };
+  }
+  const t0 = Date.now();
+  const models = [GEMINI_MODEL_FUND, GEMINI_MODEL_FUND_FALLBACK];
+  let lastErr = null;
+  for (let i = 0; i < models.length; i++) {
+    const mName = models[i];
+    try {
+      if (i === 0 && !await allowAiCall(budgetKey)) throw new Error('AI daily budget exceeded');
+      const body = {
+        model: mName,
+        messages,
+        max_tokens: Math.max(maxTokens, 3000),
+        temperature: 0,
+        reasoning_effort: 'low',
+      };
+      if (jsonMode) body.response_format = { type: 'json_object' };
+      const r = await fetch(GEMINI_URL_FUND, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GEMINI_KEY}` },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!r.ok) {
+        const errJ = await r.json().catch(() => ({}));
+        throw new Error(errJ?.error?.message || `HTTP ${r.status}`);
+      }
+      const j = await r.json();
+      const rawText = j.choices?.[0]?.message?.content?.trim() || null;
+      if (!rawText) throw new Error('Empty response');
+      const truncated = j.choices?.[0]?.finish_reason === 'length';
+      if (truncated) {
+        console.warn(`${tag}: Gemini output KEPOTONG di batas max_tokens (model=${mName})`);
+      }
+      await cb.onSuccess(cbKey);
+      return { rawText, model: mName, error: null, elapsedMs: Date.now() - t0, truncated };
+    } catch (e) {
+      lastErr = e;
+      console.warn(`${tag}: Gemini (${mName}) gagal:`, e.message);
+      if (e.message === 'AI daily budget exceeded') break;
+    }
+  }
+  await cb.onFailure(cbKey);
+  return { rawText: null, model: null, error: lastErr ? lastErr.message : 'gemini_failed', elapsedMs: Date.now() - t0, truncated: false };
+}
+
 async function _callDeepSeekAnalyze(messages, {
   maxTokens = 1500, timeoutMs = 25000, cbKey = 'ai:deepseek', budgetKey = 'deepseek',
   modelName = 'deepseek-v4-flash', tag = 'ohlcv_analyze',
 } = {}) {
   const DEEPSEEK_KEY = getDeepSeekApiKey();
-  if (!DEEPSEEK_KEY) return { rawText: null, model: null, error: 'no_key', elapsedMs: null, truncated: false };
+  if (!DEEPSEEK_KEY) {
+    if (process.env.GEMINI_API_KEY) {
+      const geminiCb = cbKey.replace(/^ai:deepseek/, 'ai:gemini');
+      return _callGeminiAnalyze(messages, { maxTokens, timeoutMs, cbKey: geminiCb, budgetKey: 'gemini', tag });
+    }
+    return { rawText: null, model: null, error: 'no_key', elapsedMs: null, truncated: false };
+  }
   if (!await cb.canCall(cbKey)) {
     console.log(`${tag}: DeepSeek circuit OPEN (${cbKey})`);
+    if (process.env.GEMINI_API_KEY) {
+      const geminiCb = cbKey.replace(/^ai:deepseek/, 'ai:gemini');
+      return _callGeminiAnalyze(messages, { maxTokens, timeoutMs, cbKey: geminiCb, budgetKey: 'gemini', tag });
+    }
     return { rawText: null, model: null, error: 'circuit_open', elapsedMs: null, truncated: false };
   }
   const t0 = Date.now();
@@ -6947,6 +7018,10 @@ async function _callDeepSeekAnalyze(messages, {
   } catch (e) {
     console.warn(`${tag}: DeepSeek gagal:`, e.message);
     await cb.onFailure(cbKey);
+    if (process.env.GEMINI_API_KEY) {
+      const geminiCb = cbKey.replace(/^ai:deepseek/, 'ai:gemini');
+      return _callGeminiAnalyze(messages, { maxTokens, timeoutMs, cbKey: geminiCb, budgetKey: 'gemini', tag });
+    }
     return { rawText: null, model: null, error: e.message, elapsedMs: Date.now() - t0, truncated: false };
   }
 }
@@ -9573,6 +9648,14 @@ async function _runCriticVerdict(userMsg, {
       }
     } catch(e) { console.warn('_runCriticVerdict DeepSeek failed:', e.message); await cb.onFailure(cbKey); }
   } else if (!rawText && DEEPSEEK_KEY) { console.log('_runCriticVerdict: DeepSeek circuit OPEN/budget habis'); }
+
+  if (!rawText && process.env.GEMINI_API_KEY) {
+    const geminiCb = cbKey.replace(/^ai:deepseek/, 'ai:gemini');
+    const g = await _callGeminiAnalyze(messages, {
+      maxTokens: 3000, timeoutMs: 25000, cbKey: geminiCb, budgetKey: 'gemini', tag: '_runCriticVerdict',
+    });
+    if (g.rawText) { rawText = g.rawText; model = g.model; }
+  }
 
   if (!rawText) {
     return { verdict: null, objections: null, model: null, raw: null, error: 'AI Kritikus tidak tersedia (DeepSeek gagal/limit habis) — coba lagi nanti.' };

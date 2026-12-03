@@ -92,7 +92,8 @@ const GEMINI_URL   = 'https://generativelanguage.googleapis.com/v1beta/openai/ch
 // itu bergeser ke gemini-3.8-flash yang sedang kelebihan beban (hang >30 detik / 503),
 // jadi model stabil eksplisit dipakai (gemini-3.5-flash terverifikasi ~1,8 detik).
 // Alasan lengkap: GEMINI_MODEL_FUND di api/admin.js.
-const GEMINI_MODEL = 'gemini-3.5-flash';
+const GEMINI_MODEL          = 'gemini-3.6-flash';
+const GEMINI_MODEL_FALLBACK = 'gemini-3.5-flash';
 // Circuit key SENGAJA khusus fitur ini (2026-08-25, sebelumnya 'ai:gemini' dipakai
 // bersama journal.js & admin.js) — Ringkasan Berita jauh lebih sering panggil Gemini
 // (cron 3x/hari + ~15-20 klik manual/hari, threshold trip cuma 2 kegagalan) daripada
@@ -559,6 +560,26 @@ async function checkThesisContradictions(openEntries, recentItems, DEEPSEEK_KEY)
       console.warn('Call 4 DeepSeek v4-flash failed:', e.status || e.message);
       await cb.onFailure(CB_DEEPSEEK, AI_CB_THRESHOLD);
     }
+  }
+  const GEMINI_KEY = process.env.GEMINI_API_KEY;
+  if (!raw4 && GEMINI_KEY && await cb.canCall(CB_GEMINI)) {
+    const models = [GEMINI_MODEL, GEMINI_MODEL_FALLBACK];
+    let ok4 = false;
+    for (const mName of models) {
+      try {
+        console.log(`Call 4: trying Gemini (${mName})`);
+        raw4 = await aiCall(GEMINI_URL, GEMINI_KEY, mName, call4Messages, 3000, 0.1, 15000, {}, { response_format: { type: 'json_object' }, reasoning_effort: 'low' }, 'gemini');
+        if (raw4) {
+          console.log(`Call 4: Gemini (${mName}) OK`);
+          await cb.onSuccess(CB_GEMINI);
+          ok4 = true;
+          break;
+        }
+      } catch(e) {
+        console.warn(`Call 4 Gemini (${mName}) failed:`, e.status || e.message);
+      }
+    }
+    if (!ok4) await cb.onFailure(CB_GEMINI, AI_CB_THRESHOLD);
   }
   if (!raw4) return null;
   const parsed4 = JSON.parse(raw4.replace(/```json|```/g, '').trim());
@@ -1310,15 +1331,23 @@ SESI YANG SEDANG/AKAN DIBUKA: ${sesiNow} — mata uang utamanya ${SESI_CURRENCIE
         }
       } else if (!biasRaw && DEEPSEEK_KEY && !testGeminiOnly && !testMistralOnly && !testDeepseekOnly && !testDeepseekProOnly) { console.log('Call 2: DeepSeek circuit OPEN — skipping to Gemini'); }
 
-      // Fallback 1: Gemini (Google AI Studio) — dipromosikan dari riset Plan N (2026-07-18).
+      // Fallback 1: Gemini (Google AI Studio) — primary gemini-3.6-flash + cadangan gemini-3.5-flash.
       // key dari GEMINI_API_KEY. max_tokens diset 3000 untuk reasoning headroom Gemini 3.x.
       if (!biasRaw && !testGeminiOnly && !testMistralOnly && !testDeepseekOnly && !testDeepseekProOnly && GEMINI_KEY && await cb.canCall(CB_GEMINI)) {
-        try {
-          console.log('Call 2: trying Gemini (flash-latest)');
-          biasRaw = await aiCall(GEMINI_URL, GEMINI_KEY, GEMINI_MODEL, call2Messages, 3000, 0.1, 15000, {}, { response_format: { type: 'json_object' }, reasoning_effort: 'low' }, 'gemini');
-          console.log('Call 2: Gemini OK');
-          await cb.onSuccess(CB_GEMINI);
-        } catch(e) { console.warn('Call 2 Gemini failed:', e.status || e.message); await cb.onFailure(CB_GEMINI, AI_CB_THRESHOLD); }
+        let ok2 = false;
+        for (const mName of [GEMINI_MODEL, GEMINI_MODEL_FALLBACK]) {
+          try {
+            console.log(`Call 2: trying Gemini (${mName})`);
+            biasRaw = await aiCall(GEMINI_URL, GEMINI_KEY, mName, call2Messages, 3000, 0.1, 15000, {}, { response_format: { type: 'json_object' }, reasoning_effort: 'low' }, 'gemini');
+            if (biasRaw) {
+              console.log(`Call 2: Gemini (${mName}) OK`);
+              await cb.onSuccess(CB_GEMINI);
+              ok2 = true;
+              break;
+            }
+          } catch(e) { console.warn(`Call 2 Gemini (${mName}) failed:`, e.status || e.message); }
+        }
+        if (!ok2) await cb.onFailure(CB_GEMINI, AI_CB_THRESHOLD);
       } else if (!biasRaw && GEMINI_KEY && !testGeminiOnly && !testMistralOnly && !testDeepseekOnly && !testDeepseekProOnly) { console.log('Call 2: Gemini circuit OPEN'); }
 
       if (biasRaw) {
@@ -1800,26 +1829,31 @@ ${historyBlock}`;
     } else if (!article && !call1BudgetLeft()) {
       providerLog.push('gemini:skipped_budget');
     } else if (!article && GEMINI_KEY && await cb.canCall(CB_GEMINI)) {
-      const t3ge = Date.now();
-      try {
-        console.log('Call 1: fallback 2 to Gemini (flash-latest)');
-        const raw = await aiCall(GEMINI_URL, GEMINI_KEY, GEMINI_MODEL, call1Messages, 3000, 0.25, 15000, {}, { reasoning_effort: 'low' }, 'gemini');
-        const elapsed = Date.now() - t3ge;
-        if (raw.trim()) {
-          article = raw.trim(); method = 'gemini-flash-latest';
-          providerLog.push(`gemini:ok(${elapsed}ms,${article.length}c)`);
-        } else {
-          providerLog.push(`gemini:empty(${elapsed}ms)`);
+      let ok1 = false;
+      for (const mName of [GEMINI_MODEL, GEMINI_MODEL_FALLBACK]) {
+        const t3ge = Date.now();
+        try {
+          console.log(`Call 1: fallback to Gemini (${mName})`);
+          const raw = await aiCall(GEMINI_URL, GEMINI_KEY, mName, call1Messages, 3000, 0.25, 15000, {}, { reasoning_effort: 'low' }, 'gemini');
+          const elapsed = Date.now() - t3ge;
+          if (raw.trim()) {
+            article = raw.trim(); method = mName;
+            providerLog.push(`gemini(${mName}):ok(${elapsed}ms,${article.length}c)`);
+            console.log(`Call 1: Gemini (${mName}) OK, length`, article.length);
+            await cb.onSuccess(CB_GEMINI);
+            ok1 = true;
+            break;
+          } else {
+            providerLog.push(`gemini(${mName}):empty(${elapsed}ms)`);
+          }
+        } catch(e) {
+          const elapsed = Date.now() - t3ge;
+          const errMsg = e.status ? `HTTP${e.status}` : (e.message || 'err').slice(0, 40);
+          providerLog.push(`gemini(${mName}):${errMsg}(${elapsed}ms)`);
+          console.warn(`Call 1 Gemini (${mName}) fallback failed:`, e.status || e.message);
         }
-        console.log('Call 1: Gemini OK, length', article?.length);
-        await cb.onSuccess(CB_GEMINI);
-      } catch(e) {
-        const elapsed = Date.now() - t3ge;
-        const errMsg = e.status ? `HTTP${e.status}` : (e.message || 'err').slice(0, 40);
-        providerLog.push(`gemini:${errMsg}(${elapsed}ms)`);
-        console.warn('Call 1 Gemini fallback failed:', e.status || e.message);
-        await cb.onFailure(CB_GEMINI, AI_CB_THRESHOLD);
       }
+      if (!ok1) await cb.onFailure(CB_GEMINI, AI_CB_THRESHOLD);
     } else if (!article && GEMINI_KEY) {
       providerLog.push('gemini:circuit_open');
       console.log('Call 1: Gemini circuit OPEN');
